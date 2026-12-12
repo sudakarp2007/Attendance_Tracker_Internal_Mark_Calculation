@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+
+{% block title %}Staff Login - AttendanceTracker{% endblock %}
+
+{% block body %}
+<div class="landing-hero d-flex align-items-center justify-content-center py-5">
+  <div class="container" style="max-width: 440px;">
+    <a href="{% url 'landing' %}" class="text-decoration-none text-secondary small d-inline-flex align-items-center gap-1 mb-3">
+      <i class="bi bi-arrow-left"></i> Back to Role Selection
+    </a>
+    <div class="saas-card p-4 p-md-5">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <div class="kpi-icon-pill" style="background: #dcfce7; color: #15803d; width: 44px; height: 44px; font-size: 1.25rem;">
+          <i class="bi bi-person-badge-fill"></i>
+        </div>
+        <div>
+          <h4 class="fw-bold mb-0">Staff Login</h4>
+          <small class="text-secondary">Use Staff Unique ID &amp; Password</small>
+        </div>
+      </div>
+
+      {% if messages %}
+        {% for message in messages %}
+          <div class="alert alert-danger py-2 small rounded-3">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+
+      <form method="post">
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label fw-medium small">Staff Unique ID</label>
+          {{ form.unique_id }}
+        </div>
+        <div class="mb-4">
+          <label class="form-label fw-medium small">Password</label>
+          {{ form.password }}
+        </div>
+        <button type="submit" class="btn btn-success w-100 py-2" style="border-radius: 10px;">Sign In to Staff Portal</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

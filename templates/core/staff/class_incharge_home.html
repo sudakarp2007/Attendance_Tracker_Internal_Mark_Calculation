@@ -1,0 +1,215 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Class Incharge - AttendanceTracker{% endblock %}
+
+{% block sidebar_nav %}
+  {% include 'core/staff/_sidebar.html' %}
+{% endblock %}
+
+{% block breadcrumb %}Staff Portal / Class Incharge{% endblock %}
+{% block page_heading %}
+  {% if incharge_class %}{{ incharge_class.display_name }}{% else %}Select Class Incharge Assignment{% endif %}
+{% endblock %}
+
+{% block topbar_actions %}
+  {% if incharge_class %}
+    <a href="{% url 'class_incharge_marks' %}" class="btn btn-outline-primary btn-sm rounded-3">
+      <i class="bi bi-calculator me-1"></i> Internal Marks
+    </a>
+    <a href="{% url 'class_incharge_student_add' %}" class="btn btn-primary btn-sm rounded-3">
+      <i class="bi bi-plus-lg me-1"></i> Add Student
+    </a>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<!-- Class Incharge Selector Card -->
+<div class="saas-card p-3 px-4 mb-4">
+  <form method="post" class="row g-2 align-items-center">
+    {% csrf_token %}
+    <input type="hidden" name="update_incharge_class" value="1">
+    <div class="col-md-4">
+      <div class="fw-semibold small">Class Incharge Assignment</div>
+      <small class="text-secondary">Select or change the class you are responsible for</small>
+    </div>
+    <div class="col-md-5">
+      <select name="class_section_id" class="form-select form-select-sm">
+        <option value="">-- Choose Class Section --</option>
+        {% for cls in available_classes %}
+          <option value="{{ cls.id }}" {% if incharge_class and incharge_class.id == cls.id %}selected{% endif %}>
+            {{ cls.display_name }} ({{ cls.academic_year }})
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3 text-md-end">
+      <button type="submit" class="btn btn-primary btn-sm w-100">Update Assignment</button>
+    </div>
+  </form>
+</div>
+
+{% if incharge_class %}
+  <!-- KPI Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+      <div class="saas-card kpi-card">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="text-secondary small fw-medium">Total Students</span>
+          <div class="kpi-icon-pill" style="background: #eff6ff; color: #2563eb;"><i class="bi bi-people"></i></div>
+        </div>
+        <div class="kpi-value">{{ total_students }}</div>
+        <small class="text-secondary">Active in {{ incharge_class.display_name }}</small>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="saas-card kpi-card">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="text-secondary small fw-medium">Class Attendance %</span>
+          <div class="kpi-icon-pill" style="background: #dcfce7; color: #15803d;"><i class="bi bi-check-circle"></i></div>
+        </div>
+        <div class="kpi-value">{{ avg_attendance }}%</div>
+        <small class="text-success">Overall attendance rate</small>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="saas-card kpi-card">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="text-secondary small fw-medium">Present Entries</span>
+          <div class="kpi-icon-pill" style="background: #dcfce7; color: #15803d;"><i class="bi bi-person-check"></i></div>
+        </div>
+        <div class="kpi-value text-success">{{ total_present_records }}</div>
+        <small class="text-secondary">Total present marks</small>
+      </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+      <div class="saas-card kpi-card">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="text-secondary small fw-medium">Absent Entries</span>
+          <div class="kpi-icon-pill" style="background: #fee2e2; color: #b91c1c;"><i class="bi bi-person-x"></i></div>
+        </div>
+        <div class="kpi-value text-danger">{{ total_absent_records }}</div>
+        <small class="text-secondary">Total absent marks</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="row g-3 mb-4">
+    <div class="col-lg-8">
+      <div class="saas-card p-4 h-100">
+        <h6 class="fw-bold mb-1">Subject-wise Class Attendance</h6>
+        <small class="text-secondary d-block mb-3">Attendance percentage across allocated subjects</small>
+        <div style="height: 240px;">
+          <canvas id="classSubjectChart"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="saas-card p-4 h-100 d-flex flex-column">
+        <h6 class="fw-bold mb-1">Class Summary</h6>
+        <small class="text-secondary mb-3">Present vs Absent ratio</small>
+        <div class="position-relative mx-auto my-auto" style="width: 170px; height: 170px;">
+          <canvas id="classDonutChart"></canvas>
+          <div class="position-absolute top-50 start-50 translate-middle text-center">
+            <div class="fw-bold fs-4">{{ avg_attendance }}%</div>
+            <small class="text-secondary">Present</small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Students Table -->
+  <div class="saas-card overflow-hidden">
+    <div class="p-3 px-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h6 class="fw-bold mb-0">Students in {{ incharge_class.display_name }}</h6>
+      <form method="get" class="d-flex gap-2">
+        <input type="text" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="Search name, reg no...">
+        <button class="btn btn-sm btn-light border" type="submit"><i class="bi bi-search"></i></button>
+      </form>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-saas mb-0">
+        <thead>
+          <tr>
+            <th>Register No</th>
+            <th>Roll No</th>
+            <th>Student Name</th>
+            <th>DOB</th>
+            <th>Phone</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for stu in students %}
+            <tr>
+              <td class="fw-semibold">{{ stu.register_number }}</td>
+              <td>{{ stu.roll_number|default:"-" }}</td>
+              <td>{{ stu.user.get_display_name }}</td>
+              <td>{{ stu.dob|date:"Y-m-d" }}</td>
+              <td>{{ stu.phone|default:"-" }}</td>
+              <td class="text-end">
+                <a href="{% url 'class_incharge_student_detail' stu.id %}" class="btn btn-sm btn-light border" title="View">
+                  <i class="bi bi-eye"></i>
+                </a>
+                <a href="{% url 'class_incharge_student_edit' stu.id %}" class="btn btn-sm btn-light border" title="Edit">
+                  <i class="bi bi-pencil"></i>
+                </a>
+                <form method="post" action="{% url 'class_incharge_student_delete' stu.id %}" class="d-inline" onsubmit="return confirm('Delete student {{ stu.user.get_display_name }}?');">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="text-center text-secondary py-4">No students found in this class. Click "+ Add Student" to add one.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if incharge_class %}
+<script>
+  const subjLabels = {{ subject_labels_json|safe }};
+  const subjPcts = {{ subject_pcts_json|safe }};
+  new Chart(document.getElementById('classSubjectChart'), {
+    type: 'bar',
+    data: {
+      labels: subjLabels.length ? subjLabels : ['No Subjects'],
+      datasets: [{
+        label: 'Attendance %',
+        data: subjPcts.length ? subjPcts : [0],
+        backgroundColor: '#2563eb',
+        borderRadius: 6,
+        barThickness: 32,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, max: 100 } },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  new Chart(document.getElementById('classDonutChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Present', 'Absent'],
+      datasets: [{
+        data: [{{ total_present_records }}, {{ total_absent_records }}],
+        backgroundColor: ['#10b981', '#ef4444'],
+        borderWidth: 0,
+      }]
+    },
+    options: { cutout: '72%', plugins: { legend: { display: false } } }
+  });
+</script>
+{% endif %}
+{% endblock %}

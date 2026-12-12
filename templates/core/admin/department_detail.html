@@ -1,0 +1,261 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}{{ department.code }} Details - AttendanceTracker{% endblock %}
+
+{% block sidebar_nav %}
+  {% include 'core/admin/_sidebar.html' %}
+{% endblock %}
+
+{% block breadcrumb %}Departments / {{ department.code }}{% endblock %}
+{% block page_heading %}{{ department.code }} - {{ department.name }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'department_list' %}" class="btn btn-light border btn-sm rounded-3">Back to Departments</a>
+{% endblock %}
+
+{% block content %}
+<!-- Department Attendance KPI Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="saas-card kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="text-secondary small fw-medium">Number of Working Days</span>
+        <div class="kpi-icon-pill" style="background: #eff6ff; color: #2563eb;"><i class="bi bi-calendar3"></i></div>
+      </div>
+      <div class="kpi-value">{{ dept_working_days }}</div>
+      <small class="text-secondary">Recorded attendance days</small>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="saas-card kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="text-secondary small fw-medium">Number of Present</span>
+        <div class="kpi-icon-pill" style="background: #dcfce7; color: #15803d;"><i class="bi bi-check-circle-fill"></i></div>
+      </div>
+      <div class="kpi-value text-success">{{ dept_present }}</div>
+      <small class="text-success">Total present entries</small>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="saas-card kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="text-secondary small fw-medium">Number of Absent</span>
+        <div class="kpi-icon-pill" style="background: #fee2e2; color: #b91c1c;"><i class="bi bi-x-circle-fill"></i></div>
+      </div>
+      <div class="kpi-value text-danger">{{ dept_absent }}</div>
+      <small class="text-danger">Total absent entries</small>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="saas-card kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="text-secondary small fw-medium">Department Attendance %</span>
+        <div class="kpi-icon-pill" style="background: #fef3c7; color: #b45309;"><i class="bi bi-pie-chart-fill"></i></div>
+      </div>
+      <div class="kpi-value">{{ dept_attendance_pct }}%</div>
+      <small class="text-secondary">Overall department rate</small>
+    </div>
+  </div>
+</div>
+
+<!-- Graphical Attendance Charts -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="saas-card p-4 h-100">
+      <h6 class="fw-bold mb-1">{{ department.code }} Class-wise Attendance Overview</h6>
+      <small class="text-secondary d-block mb-3">Present vs Absent comparison across classes in {{ department.code }}</small>
+      <div style="height: 250px;">
+        <canvas id="deptClassBarChart"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="saas-card p-4 h-100 d-flex flex-column">
+      <h6 class="fw-bold mb-1">{{ department.code }} Attendance Split</h6>
+      <small class="text-secondary mb-3">Present vs Absent ratio</small>
+      <div class="position-relative mx-auto my-auto" style="width: 175px; height: 175px;">
+        <canvas id="deptDonutChart"></canvas>
+        <div class="position-absolute top-50 start-50 translate-middle text-center">
+          <div class="fw-bold fs-4">{{ dept_attendance_pct }}%</div>
+          <small class="text-secondary">Present</small>
+        </div>
+      </div>
+      <div class="d-flex justify-content-around mt-3 pt-2 border-top small">
+        <span class="status-pill pill-present">Present: {{ dept_present }}</span>
+        <span class="status-pill pill-absent">Absent: {{ dept_absent }}</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Classes & Sections in this Department -->
+<div class="saas-card overflow-hidden mb-4">
+  <div class="p-3 px-4 border-bottom">
+    <h6 class="fw-bold mb-0">Classes, Class Incharge, Attendance Stats &amp; Subject Allocations</h6>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-saas mb-0">
+      <thead>
+        <tr>
+          <th>Class / Section</th>
+          <th>Class Incharge Name</th>
+          <th>Students</th>
+          <th>Working Days</th>
+          <th>Present</th>
+          <th>Absent</th>
+          <th>Attendance %</th>
+          <th>Subjects &amp; Handling Staff</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in class_rows %}
+          <tr>
+            <td>
+              <div class="fw-bold">{{ row.cls.display_name }}</div>
+              <small class="text-secondary">{{ row.cls.academic_year }}</small>
+            </td>
+            <td>
+              {% if row.cls.class_incharge %}
+                <span class="status-pill pill-present">{{ row.cls.class_incharge.user.get_display_name }}</span>
+                <div class="small text-secondary mt-1">{{ row.cls.class_incharge.unique_id }}</div>
+              {% else %}
+                <span class="status-pill pill-warning">Unassigned</span>
+              {% endif %}
+            </td>
+            <td><span class="badge bg-light text-dark border">{{ row.cls.student_count }}</span></td>
+            <td class="fw-semibold">{{ row.cls.working_days }}</td>
+            <td><span class="status-pill pill-present">{{ row.cls.present_count }}</span></td>
+            <td><span class="status-pill pill-absent">{{ row.cls.absent_count }}</span></td>
+            <td class="fw-bold">{{ row.attendance_pct }}%</td>
+            <td>
+              {% for alloc in row.cls.subject_allocations.all %}
+                <div class="small mb-1">
+                  <span class="badge bg-primary-subtle text-primary">{{ alloc.subject.code }}</span>
+                  {{ alloc.subject.name }} &mdash; <strong>{{ alloc.staff.user.get_display_name }}</strong>
+                </div>
+              {% empty %}
+                <span class="text-secondary small">No subjects allocated</span>
+              {% endfor %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8" class="text-center text-secondary py-4">No classes created in {{ department.code }} yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Quick Management Forms -->
+<div class="row g-3">
+  <div class="col-md-4">
+    <div class="saas-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Add Class / Section</h6>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="form_type" value="add_class">
+        <div class="mb-2">{{ class_form.department }}</div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">{{ class_form.year }}</div>
+          <div class="col-6">{{ class_form.section }}</div>
+        </div>
+        <div class="mb-2">{{ class_form.academic_year }}</div>
+        <div class="mb-3">{{ class_form.class_incharge }}</div>
+        <button type="submit" class="btn btn-primary btn-sm w-100">Add Class</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="saas-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Add Subject</h6>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="form_type" value="add_subject">
+        <div class="mb-2">{{ subject_form.department }}</div>
+        <div class="mb-2">{{ subject_form.code }}</div>
+        <div class="mb-2">{{ subject_form.name }}</div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">{{ subject_form.year }}</div>
+          <div class="col-6">{{ subject_form.max_internal_marks }}</div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm w-100">Add Subject</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="saas-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Allocate Staff to Subject &amp; Class</h6>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="form_type" value="add_allocation">
+        <div class="mb-2">
+          <label class="small text-secondary">Staff</label>
+          {{ alloc_form.staff }}
+        </div>
+        <div class="mb-2">
+          <label class="small text-secondary">Subject</label>
+          {{ alloc_form.subject }}
+        </div>
+        <div class="mb-3">
+          <label class="small text-secondary">Class Section</label>
+          {{ alloc_form.class_section }}
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm w-100">Save Allocation</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const cLabels = {{ class_labels_json|safe }};
+  const cPresent = {{ class_present_json|safe }};
+  const cAbsent = {{ class_absent_json|safe }};
+
+  new Chart(document.getElementById('deptClassBarChart'), {
+    type: 'bar',
+    data: {
+      labels: cLabels.length ? cLabels : ['No Classes'],
+      datasets: [
+        {
+          label: 'Present',
+          data: cPresent.length ? cPresent : [0],
+          backgroundColor: '#2563eb',
+          borderRadius: 6,
+        },
+        {
+          label: 'Absent',
+          data: cAbsent.length ? cAbsent : [0],
+          backgroundColor: '#ef4444',
+          borderRadius: 6,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom' } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
+  });
+
+  new Chart(document.getElementById('deptDonutChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Present', 'Absent'],
+      datasets: [{
+        data: [{{ dept_present }}, {{ dept_absent }}],
+        backgroundColor: ['#10b981', '#ef4444'],
+        borderWidth: 0,
+      }]
+    },
+    options: {
+      cutout: '72%',
+      plugins: { legend: { display: false } }
+    }
+  });
+</script>
+{% endblock %}

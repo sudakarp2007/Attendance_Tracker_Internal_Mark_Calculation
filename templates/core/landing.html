@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+
+{% block title %}AttendanceTracker - College Portal Login{% endblock %}
+
+{% block body %}
+<div class="landing-hero d-flex flex-column justify-content-center py-5">
+  <div class="container">
+    <div class="text-center mb-5">
+      <div class="d-inline-flex align-items-center gap-2 bg-white border rounded-pill px-3 py-1 mb-3 shadow-sm">
+        <span class="badge bg-primary rounded-pill">Academic Portal</span>
+        <span class="text-secondary small fw-medium">Attendance &amp; Internal Marks System</span>
+      </div>
+      <div class="d-flex justify-content-center align-items-center gap-3 mb-2">
+        <div class="brand-icon" style="width: 46px; height: 46px; font-size: 1.4rem;">
+          <i class="bi bi-calendar2-check-fill"></i>
+        </div>
+        <h1 class="fw-bold mb-0 display-6">AttendanceTracker</h1>
+      </div>
+      <p class="text-secondary mx-auto" style="max-width: 560px;">
+        Select your role below to sign in to the College Attendance Management System &amp; Internal Marks Calculator.
+      </p>
+    </div>
+
+    <div class="row g-4 justify-content-center">
+      <!-- 1. Student Login -->
+      <div class="col-md-6 col-lg-4">
+        <div class="login-role-card p-4 h-100 d-flex flex-column">
+          <div class="kpi-icon-pill mb-3" style="background: #eff6ff; color: #2563eb; width: 48px; height: 48px; font-size: 1.4rem;">
+            <i class="bi bi-mortarboard-fill"></i>
+          </div>
+          <h4 class="fw-bold mb-2">Student Login</h4>
+          <p class="text-secondary small flex-grow-1">
+            Sign in with your Register Number and Date of Birth to view monthly attendance graphs and subject-wise internal marks.
+          </p>
+          <a href="{% url 'student_login' %}" class="btn btn-primary w-100 py-2 mt-3">
+            <i class="bi bi-box-arrow-in-right me-1"></i> Login as Student
+          </a>
+        </div>
+      </div>
+
+      <!-- 2. Staff Login -->
+      <div class="col-md-6 col-lg-4">
+        <div class="login-role-card p-4 h-100 d-flex flex-column">
+          <div class="kpi-icon-pill mb-3" style="background: #dcfce7; color: #15803d; width: 48px; height: 48px; font-size: 1.4rem;">
+            <i class="bi bi-person-badge-fill"></i>
+          </div>
+          <h4 class="fw-bold mb-2">Staff Login</h4>
+          <p class="text-secondary small flex-grow-1">
+            Sign in with your Staff Unique ID and Password to manage your Class Incharge duties or mark subject attendance.
+          </p>
+          <a href="{% url 'staff_login' %}" class="btn btn-success w-100 py-2 mt-3" style="border-radius: 10px;">
+            <i class="bi bi-box-arrow-in-right me-1"></i> Login as Staff
+          </a>
+        </div>
+      </div>
+
+      <!-- 3. College Admin Login -->
+      <div class="col-md-6 col-lg-4">
+        <div class="login-role-card p-4 h-100 d-flex flex-column">
+          <div class="kpi-icon-pill mb-3" style="background: #fef3c7; color: #b45309; width: 48px; height: 48px; font-size: 1.4rem;">
+            <i class="bi bi-shield-lock-fill"></i>
+          </div>
+          <h4 class="fw-bold mb-2">College Admin Login</h4>
+          <p class="text-secondary small flex-grow-1">
+            Sign in with your authorized Gmail ID and Password to manage departments, classes, staff accounts, and mark rules.
+          </p>
+          <a href="{% url 'admin_login' %}" class="btn btn-dark w-100 py-2 mt-3" style="border-radius: 10px;">
+            <i class="bi bi-box-arrow-in-right me-1"></i> Login as College Admin
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

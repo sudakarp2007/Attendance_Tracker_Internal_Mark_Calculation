@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+
+{% block body %}
+<div class="app-shell">
+  <!-- Sidebar -->
+  <aside class="app-sidebar" id="appSidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon">
+        <i class="bi bi-calendar2-check-fill"></i>
+      </div>
+      <div>
+        <div class="fw-bold fs-6 lh-1 text-dark">AttendanceTracker</div>
+        <small class="text-secondary" style="font-size: 0.72rem;">Academic &amp; Student Portal</small>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      {% block sidebar_nav %}{% endblock %}
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="d-flex align-items-center gap-2 overflow-hidden">
+        <div class="avatar-circle">
+          {{ request.user.get_display_name|slice:":1"|upper }}
+        </div>
+        <div class="overflow-hidden">
+          <div class="fw-semibold text-truncate" style="font-size: 0.85rem;">{{ request.user.get_display_name }}</div>
+          <div class="text-secondary text-truncate" style="font-size: 0.74rem;">{{ request.user.get_role_display }}</div>
+        </div>
+      </div>
+      <a href="{% url 'logout' %}" class="btn btn-sm btn-light border" title="Logout">
+        <i class="bi bi-box-arrow-right"></i>
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="app-main">
+    <header class="app-topbar">
+      <div class="d-flex align-items-center gap-3">
+        <button class="btn btn-light border d-lg-none" type="button" onclick="document.getElementById('appSidebar').classList.toggle('show')">
+          <i class="bi bi-list"></i>
+        </button>
+        <div>
+          <div class="text-secondary" style="font-size: 0.78rem;">{% block breadcrumb %}Dashboard{% endblock %}</div>
+          <h5 class="mb-0 fw-bold">{% block page_heading %}Overview{% endblock %}</h5>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        {% block topbar_actions %}{% endblock %}
+      </div>
+    </header>
+
+    <main class="app-content">
+      {% if messages %}
+        {% for message in messages %}
+          <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show rounded-3" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}

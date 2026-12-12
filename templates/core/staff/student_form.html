@@ -1,0 +1,48 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}{{ action_title }} - AttendanceTracker{% endblock %}
+
+{% block sidebar_nav %}
+  {% include 'core/staff/_sidebar.html' %}
+{% endblock %}
+
+{% block breadcrumb %}Class Incharge / Students / {{ action_title }}{% endblock %}
+{% block page_heading %}{{ action_title }} ({{ incharge_class.display_name }}){% endblock %}
+
+{% block content %}
+<div class="saas-card p-4" style="max-width: 720px;">
+  <form method="post">
+    {% csrf_token %}
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label small fw-medium">Full Name</label>
+        {{ form.full_name }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-medium">Register Number</label>
+        {{ form.register_number }}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-medium">Roll Number</label>
+        {{ form.roll_number }}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-medium">Date of Birth</label>
+        {{ form.dob }}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-medium">Phone</label>
+        {{ form.phone }}
+      </div>
+      <div class="col-md-12">
+        <label class="form-label small fw-medium">Email</label>
+        {{ form.email }}
+      </div>
+    </div>
+    <div class="d-flex gap-2 mt-4">
+      <button type="submit" class="btn btn-primary px-4">Save Student</button>
+      <a href="{% url 'class_incharge_home' %}" class="btn btn-light border px-4">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

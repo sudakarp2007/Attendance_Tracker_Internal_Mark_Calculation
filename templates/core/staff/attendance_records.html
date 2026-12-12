@@ -1,0 +1,64 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Attendance Records - AttendanceTracker{% endblock %}
+
+{% block sidebar_nav %}
+  {% include 'core/staff/_sidebar.html' %}
+{% endblock %}
+
+{% block breadcrumb %}Handling Subjects / Attendance Records{% endblock %}
+{% block page_heading %}{{ allocation.subject.code }} - {{ allocation.class_section.display_name }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'mark_attendance' allocation.id %}" class="btn btn-primary btn-sm rounded-3">
+    <i class="bi bi-plus-lg me-1"></i> Mark Attendance
+  </a>
+{% endblock %}
+
+{% block content %}
+<div class="saas-card p-3 px-4 mb-4">
+  <form method="get" class="d-flex flex-wrap align-items-center gap-3">
+    <label class="small fw-semibold mb-0">Filter by Date:</label>
+    <select name="date" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+      <option value="">All Recorded Dates</option>
+      {% for d in available_dates %}
+        <option value="{{ d|date:'Y-m-d' }}" {% if filter_date == d|date:'Y-m-d' %}selected{% endif %}>{{ d|date:"Y-m-d" }}</option>
+      {% endfor %}
+    </select>
+    {% if filter_date %}
+      <a href="{% url 'attendance_records' allocation.id %}" class="btn btn-sm btn-light border">Clear</a>
+    {% endif %}
+  </form>
+</div>
+
+<div class="saas-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-saas mb-0">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Register No</th>
+          <th>Student Name</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rec in records %}
+          <tr>
+            <td class="fw-medium">{{ rec.date|date:"Y-m-d" }}</td>
+            <td class="fw-semibold">{{ rec.student.register_number }}</td>
+            <td>{{ rec.student.user.get_display_name }}</td>
+            <td>
+              <span class="status-pill {% if rec.status == 'PRESENT' %}pill-present{% else %}pill-absent{% endif %}">
+                {{ rec.get_status_display }}
+              </span>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="text-center text-secondary py-4">No attendance records found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,244 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Student Dashboard - AttendanceTracker{% endblock %}
+
+{% block sidebar_nav %}
+  <a href="#overview" class="nav-item-link active">
+    <i class="bi bi-grid-1x2-fill"></i> Dashboard
+  </a>
+  <a href="#monthly-chart" class="nav-item-link">
+    <i class="bi bi-bar-chart-line"></i> Monthly Attendance
+  </a>
+  <a href="#internal-marks" class="nav-item-link">
+    <i class="bi bi-award"></i> Internal Marks
+  </a>
+{% endblock %}
+
+{% block breadcrumb %}Student Portal / Attendance Overview{% endblock %}
+{% block page_heading %}Welcome, {{ student.user.get_display_name }}{% endblock %}
+
+{% block topbar_actions %}
+  <span class="badge bg-light text-dark border px-3 py-2 rounded-3">
+    <i class="bi bi-building me-1 text-primary"></i> {{ student.class_section.display_name }}
+  </span>
+  <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-3">
+    Reg No: {{ student.register_number }}
+  </span>
+{% endblock %}
+
+{% block content %}
+<!-- KPI Row -->
+<div id="overview" class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="saas-card kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="text-secondary small fw-medium">Total Working Days</span>
+        <div class="kpi-icon-pill" style="background: #eff6ff; color: #2563eb;"><i class="bi bi-calendar3"></i></div>
+      </div>
+      <div class="kpi-value">{{ overview.total_working_days }}</div>
+      <small class="text-secondary">Recorded sessions</small>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="saas-card kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="text-secondary small fw-medium">Total Present Days</span>
+        <div class="kpi-icon-pill" style="background: #dcfce7; color: #15803d;"><i class="bi bi-check-circle-fill"></i></div>
+      </div>
+      <div class="kpi-value text-success">{{ overview.total_present_days }}</div>
+      <small class="text-success">Attended classes</small>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="saas-card kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="text-secondary small fw-medium">Total Absent Days</span>
+        <div class="kpi-icon-pill" style="background: #fee2e2; color: #b91c1c;"><i class="bi bi-x-circle-fill"></i></div>
+      </div>
+      <div class="kpi-value text-danger">{{ overview.total_absent_days }}</div>
+      <small class="text-danger">Missed classes</small>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="saas-card kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="text-secondary small fw-medium">Overall Attendance %</span>
+        <div class="kpi-icon-pill" style="background: #fef3c7; color: #b45309;"><i class="bi bi-pie-chart-fill"></i></div>
+      </div>
+      <div class="kpi-value">{{ overview.overall_percentage }}%</div>
+      <small class="text-secondary">{% if overview.overall_percentage >= 75 %}Good standing{% else %}Needs attention (&lt;75%){% endif %}</small>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div id="monthly-chart" class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="saas-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h6 class="fw-bold mb-0">Monthly Attendance Trend</h6>
+          <small class="text-secondary">Present vs Absent days per month</small>
+        </div>
+      </div>
+      {% if overview.month_labels %}
+        <div style="height: 270px;">
+          <canvas id="studentMonthlyChart"></canvas>
+        </div>
+      {% else %}
+        <div class="text-center text-secondary py-5">No attendance records available yet.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="saas-card p-4 h-100 d-flex flex-column">
+      <h6 class="fw-bold mb-1">Attendance Summary</h6>
+      <small class="text-secondary mb-3">Overall Present vs Absent split</small>
+      <div class="position-relative mx-auto my-auto" style="width: 190px; height: 190px;">
+        <canvas id="studentDonutChart"></canvas>
+        <div class="position-absolute top-50 start-50 translate-middle text-center">
+          <div class="fw-bold fs-4">{{ overview.overall_percentage }}%</div>
+          <small class="text-secondary">Present</small>
+        </div>
+      </div>
+      <div class="d-flex justify-content-around mt-3 pt-2 border-top small">
+        <div><span class="status-pill pill-present">Present: {{ overview.total_present_days }}</span></div>
+        <div><span class="status-pill pill-absent">Absent: {{ overview.total_absent_days }}</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Month-wise Stats Table -->
+<div class="saas-card mb-4 overflow-hidden">
+  <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+    <h6 class="fw-bold mb-0">Month-wise Attendance Statistics</h6>
+    <span class="badge bg-light text-secondary border">Read Only</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-saas mb-0">
+      <thead>
+        <tr>
+          <th>Month</th>
+          <th>Working Days</th>
+          <th>Present</th>
+          <th>Absent</th>
+          <th>Attendance %</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in overview.month_rows %}
+          <tr>
+            <td class="fw-semibold">{{ row.month }}</td>
+            <td>{{ row.total }}</td>
+            <td><span class="status-pill pill-present">{{ row.present }}</span></td>
+            <td><span class="status-pill pill-absent">{{ row.absent }}</span></td>
+            <td class="fw-bold">{{ row.percentage }}%</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="text-center text-secondary py-4">No monthly attendance data recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Subject-wise Internal Marks -->
+<div id="internal-marks" class="saas-card overflow-hidden">
+  <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+    <div>
+      <h6 class="fw-bold mb-0">Subject-wise Internal Marks</h6>
+      <small class="text-secondary">Calculated dynamically from your subject attendance</small>
+    </div>
+    <span class="badge bg-light text-secondary border">View Only</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-saas mb-0">
+      <thead>
+        <tr>
+          <th>Subject Code</th>
+          <th>Subject Name</th>
+          <th>Classes (P / Total)</th>
+          <th>Attendance %</th>
+          <th>Attendance Marks</th>
+          <th>Assessment</th>
+          <th>Total Internal Marks</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in overview.subject_stats %}
+          <tr>
+            <td class="fw-semibold">{{ s.subject.code }}</td>
+            <td>{{ s.subject.name }}</td>
+            <td>{{ s.present_days }} / {{ s.total_classes }}</td>
+            <td>
+              <span class="status-pill {% if s.attendance_percentage >= 75 %}pill-present{% else %}pill-absent{% endif %}">
+                {{ s.attendance_percentage }}%
+              </span>
+            </td>
+            <td>{{ s.attendance_marks }}</td>
+            <td>{{ s.assessment_marks }}</td>
+            <td class="fw-bold text-primary">{{ s.total_marks }} / {{ s.max_marks }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="text-center text-secondary py-4">No subjects allocated for your class yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const labels = {{ month_labels_json|safe }};
+  const presentData = {{ month_present_json|safe }};
+  const absentData = {{ month_absent_json|safe }};
+
+  if (labels.length > 0) {
+    new Chart(document.getElementById('studentMonthlyChart'), {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: 'Present Days',
+            data: presentData,
+            backgroundColor: '#2563eb',
+            borderRadius: 6,
+          },
+          {
+            label: 'Absent Days',
+            data: absentData,
+            backgroundColor: '#ef4444',
+            borderRadius: 6,
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom' } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+      }
+    });
+  }
+
+  new Chart(document.getElementById('studentDonutChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Present', 'Absent'],
+      datasets: [{
+        data: [{{ overview.total_present_days }}, {{ overview.total_absent_days }}],
+        backgroundColor: ['#10b981', '#ef4444'],
+        borderWidth: 0,
+      }]
+    },
+    options: {
+      cutout: '72%',
+      plugins: { legend: { display: false } }
+    }
+  });
+</script>
+{% endblock %}

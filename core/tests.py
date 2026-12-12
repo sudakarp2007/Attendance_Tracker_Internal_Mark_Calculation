@@ -1,0 +1,122 @@
+from datetime import date
+from django.core.management import call_command
+from django.test import Client, TestCase
+from django.urls import reverse
+
+from .models import Attendance, ClassSection, Staff, Student, SubjectAllocation, User
+
+
+class CollegePortalTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command('seed_data')
+
+    def setUp(self):
+        self.client = Client()
+
+    def test_landing_page_has_three_login_options(self):
+        res = self.client.get(reverse('landing'))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'Student Login')
+        self.assertContains(res, 'Staff Login')
+        self.assertContains(res, 'College Admin Login')
+
+    def test_student_login_and_rbac(self):
+        res = self.client.post(reverse('student_login'), {
+            'register_number': '2023CSE001',
+            'dob': '2005-05-14',
+        })
+        self.assertRedirects(res, reverse('student_dashboard'))
+
+        dash = self.client.get(reverse('student_dashboard'))
+        self.assertEqual(dash.status_code, 200)
+        self.assertContains(dash, 'Karthik S.')
+        self.assertContains(dash, 'CS3401')
+
+        # Student cannot access Staff or Admin dashboards
+        self.assertRedirects(self.client.get(reverse('staff_dashboard'), follow=True), reverse('student_dashboard'))
+        self.assertRedirects(self.client.get(reverse('admin_dashboard'), follow=True), reverse('student_dashboard'))
+
+    def test_class_incharge_student_crud_and_marks(self):
+        self.client.post(reverse('staff_login'), {
+            'unique_id': 'STF-CSE-001',
+            'password': 'staff123',
+        })
+        res = self.client.get(reverse('class_incharge_home'))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'III Year CSE - Sec A')
+
+        # Add student
+        add_res = self.client.post(reverse('class_incharge_student_add'), {
+            'full_name': 'Vikram Raj',
+            'register_number': '2023CSE099',
+            'roll_number': '26CSE99',
+            'dob': '2005-09-15',
+            'phone': '9876543210',
+            'email': 'vikram@college.edu',
+        })
+        self.assertRedirects(add_res, reverse('class_incharge_home'))
+        self.assertTrue(Student.objects.filter(register_number='2023CSE099').exists())
+
+        # Recalculate internal marks
+        marks_res = self.client.post(reverse('class_incharge_marks'), {
+            'action': 'recalculate_all',
+        })
+        self.assertEqual(marks_res.status_code, 302)
+
+    def test_handling_subject_staff_restrictions_and_duplicate_attendance(self):
+        # STF-CSE-002 is NOT a Class Incharge
+        self.client.post(reverse('staff_login'), {
+            'unique_id': 'STF-CSE-002',
+            'password': 'staff123',
+        })
+        # Blocked from Class Incharge & Admin
+        self.assertRedirects(self.client.get(reverse('class_incharge_home')), reverse('staff_dashboard'))
+        self.assertRedirects(self.client.get(reverse('staff_list'), follow=True), reverse('staff_dashboard'))
+
+        # Mark attendance for allocated subject
+        staff2 = Staff.objects.get(unique_id='STF-CSE-002')
+        alloc = SubjectAllocation.objects.filter(staff=staff2).first()
+        students = alloc.class_section.students.all()
+        post_data = {'date': '2026-12-12'}
+        for stu in students:
+            post_data[f'status_{stu.id}'] = 'PRESENT'
+
+        res = self.client.post(reverse('mark_attendance', args=[alloc.id]), post_data)
+        self.assertRedirects(res, reverse('attendance_records', args=[alloc.id]))
+        self.assertEqual(
+            Attendance.objects.filter(subject=alloc.subject, date=date(2026, 12, 12)).count(),
+            students.count(),
+        )
+
+        # Duplicate attendance on same date must be prevented
+        dup_res = self.client.post(reverse('mark_attendance', args=[alloc.id]), post_data)
+        self.assertEqual(dup_res.status_code, 302)
+        self.assertEqual(
+            Attendance.objects.filter(subject=alloc.subject, date=date(2026, 12, 12)).count(),
+            students.count(),
+        )
+
+    def test_admin_login_and_staff_crud(self):
+        res = self.client.post(reverse('admin_login'), {
+            'email': 'admin@gmail.com',
+            'password': 'admin123',
+        })
+        self.assertRedirects(res, reverse('admin_dashboard'))
+        dash = self.client.get(reverse('admin_dashboard'))
+        self.assertEqual(dash.status_code, 200)
+        self.assertContains(dash, 'CSE')
+
+        dept_id = ClassSection.objects.first().department_id
+        self.assertEqual(self.client.get(reverse('department_detail', args=[dept_id])).status_code, 200)
+        self.assertEqual(self.client.get(reverse('staff_list')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('mark_rules')).status_code, 200)
+
+    def test_json_api_endpoints_for_postman(self):
+        self.assertEqual(self.client.get('/api/health/').status_code, 200)
+        self.assertEqual(self.client.get('/api/departments/').status_code, 200)
+        self.assertEqual(self.client.get('/api/staff/').status_code, 200)
+        self.assertEqual(self.client.get('/api/students/').status_code, 200)
+        self.assertEqual(self.client.get('/api/students/2023CSE001/overview/').status_code, 200)
+        self.assertEqual(self.client.get('/api/internal-marks/').status_code, 200)
+        self.assertEqual(self.client.get('/api/mark-rules/').status_code, 200)

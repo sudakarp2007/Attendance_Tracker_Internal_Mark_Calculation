@@ -1,0 +1,75 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Staff Management - AttendanceTracker{% endblock %}
+
+{% block sidebar_nav %}
+  {% include 'core/admin/_sidebar.html' %}
+{% endblock %}
+
+{% block breadcrumb %}College Admin / Staff Management{% endblock %}
+{% block page_heading %}Staff Management (Admin Only){% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'staff_create' %}" class="btn btn-primary btn-sm rounded-3">
+    <i class="bi bi-plus-lg me-1"></i> Add New Staff
+  </a>
+{% endblock %}
+
+{% block content %}
+<div class="saas-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-saas mb-0">
+      <thead>
+        <tr>
+          <th>Unique ID</th>
+          <th>Name</th>
+          <th>Department</th>
+          <th>Class Incharge</th>
+          <th>Handling Subjects &amp; Classes</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in staff_members %}
+          <tr>
+            <td class="fw-semibold">{{ s.unique_id }}</td>
+            <td>
+              <div class="fw-medium">{{ s.user.get_display_name }}</div>
+              <small class="text-secondary">{{ s.designation }}</small>
+            </td>
+            <td><span class="badge bg-light text-dark border">{{ s.department.code }}</span></td>
+            <td>
+              {% if s.incharge_class %}
+                <span class="status-pill pill-present">{{ s.incharge_class.display_name }}</span>
+              {% elif s.is_class_incharge_authorized %}
+                <span class="status-pill pill-info">Authorized (Unassigned)</span>
+              {% else %}
+                <span class="text-secondary small">No</span>
+              {% endif %}
+            </td>
+            <td>
+              {% for alloc in s.subject_allocations.all %}
+                <div class="small">
+                  <span class="badge bg-primary-subtle text-primary">{{ alloc.subject.code }}</span>
+                  {{ alloc.class_section.display_name }}
+                </div>
+              {% empty %}
+                <span class="text-secondary small">None</span>
+              {% endfor %}
+            </td>
+            <td class="text-end">
+              <a href="{% url 'staff_edit' s.id %}" class="btn btn-sm btn-light border"><i class="bi bi-pencil"></i></a>
+              <form method="post" action="{% url 'staff_delete' s.id %}" class="d-inline" onsubmit="return confirm('Delete staff {{ s.user.get_display_name }}?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="text-center text-secondary py-4">No staff members added yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Internal Mark Rules - AttendanceTracker{% endblock %}
+
+{% block sidebar_nav %}
+  {% include 'core/admin/_sidebar.html' %}
+{% endblock %}
+
+{% block breadcrumb %}College Admin / Internal Mark Rules{% endblock %}
+{% block page_heading %}Configurable Attendance-to-Marks Criteria{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="saas-card overflow-hidden">
+      <div class="p-3 px-4 border-bottom">
+        <h6 class="fw-bold mb-0">Active Attendance Slabs</h6>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-saas mb-0">
+          <thead>
+            <tr>
+              <th>Slab Name</th>
+              <th>Min %</th>
+              <th>Max %</th>
+              <th>Marks Awarded</th>
+              <th>Status</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in rules %}
+              <tr>
+                <td class="fw-semibold">{{ r.name }}</td>
+                <td>{{ r.min_percentage }}%</td>
+                <td>{{ r.max_percentage }}%</td>
+                <td class="fw-bold text-primary">{{ r.marks_awarded }}</td>
+                <td>
+                  <span class="status-pill {% if r.is_active %}pill-present{% else %}pill-absent{% endif %}">
+                    {% if r.is_active %}Active{% else %}Inactive{% endif %}
+                  </span>
+                </td>
+                <td class="text-end">
+                  <form method="post" class="d-inline" onsubmit="return confirm('Delete this rule?');">
+                    {% csrf_token %}
+                    <input type="hidden" name="delete_rule_id" value="{{ r.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                  </form>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="6" class="text-center text-secondary py-4">No slabs configured.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="saas-card p-4">
+      <h6 class="fw-bold mb-3">Add Attendance-to-Marks Rule</h6>
+      <form method="post">
+        {% csrf_token %}
+        <div class="mb-2">
+          <label class="form-label small fw-medium">Rule Name</label>
+          {{ form.name }}
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-medium">Min %</label>
+            {{ form.min_percentage }}
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-medium">Max %</label>
+            {{ form.max_percentage }}
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-medium">Marks Awarded</label>
+          {{ form.marks_awarded }}
+        </div>
+        <div class="form-check mb-3">
+          {{ form.is_active }}
+          <label class="form-check-label small">Active</label>
+        </div>
+        <button type="submit" class="btn btn-primary w-100">Add Rule</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

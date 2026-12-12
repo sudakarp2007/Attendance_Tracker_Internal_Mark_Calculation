@@ -1,0 +1,63 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}{{ action_title }} - AttendanceTracker{% endblock %}
+
+{% block sidebar_nav %}
+  {% include 'core/admin/_sidebar.html' %}
+{% endblock %}
+
+{% block breadcrumb %}Staff Management / {{ action_title }}{% endblock %}
+{% block page_heading %}{{ action_title }}{% endblock %}
+
+{% block content %}
+<div class="saas-card p-4" style="max-width: 760px;">
+  <form method="post">
+    {% csrf_token %}
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label small fw-medium">Full Name</label>
+        {{ form.full_name }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-medium">Staff Unique ID</label>
+        {{ form.unique_id }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-medium">Department</label>
+        {{ form.department }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-medium">Designation</label>
+        {{ form.designation }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-medium">Email</label>
+        {{ form.email }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-medium">Phone</label>
+        {{ form.phone }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-medium">Login Password</label>
+        {{ form.password }}
+        <small class="text-secondary">{{ form.password.help_text }}</small>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-medium">Assign Class Incharge</label>
+        {{ form.incharge_class }}
+      </div>
+      <div class="col-12">
+        <div class="form-check">
+          {{ form.is_class_incharge_authorized }}
+          <label class="form-check-label small fw-medium">Authorize as Class Incharge</label>
+        </div>
+      </div>
+    </div>
+    <div class="d-flex gap-2 mt-4">
+      <button type="submit" class="btn btn-primary px-4">Save Staff</button>
+      <a href="{% url 'staff_list' %}" class="btn btn-light border px-4">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

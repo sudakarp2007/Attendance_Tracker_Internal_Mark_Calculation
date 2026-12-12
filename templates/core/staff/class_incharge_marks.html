@@ -1,0 +1,110 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Internal Marks Calculator - AttendanceTracker{% endblock %}
+
+{% block sidebar_nav %}
+  {% include 'core/staff/_sidebar.html' %}
+{% endblock %}
+
+{% block breadcrumb %}Class Incharge / Internal Marks{% endblock %}
+{% block page_heading %}Internal Marks Calculator - {{ incharge_class.display_name }}{% endblock %}
+
+{% block topbar_actions %}
+  <form method="post" class="d-inline">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="recalculate_all">
+    {% if selected_subject %}<input type="hidden" name="subject_id" value="{{ selected_subject.id }}">{% endif %}
+    <button type="submit" class="btn btn-primary btn-sm rounded-3">
+      <i class="bi bi-arrow-repeat me-1"></i> Recalculate All from Attendance
+    </button>
+  </form>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="saas-card p-3 px-4">
+      <form method="get" class="d-flex flex-wrap align-items-center gap-3">
+        <label class="fw-semibold small mb-0">Select Subject:</label>
+        <select name="subject" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+          {% for subj in subjects %}
+            <option value="{{ subj.id }}" {% if selected_subject and selected_subject.id == subj.id %}selected{% endif %}>
+              {{ subj.code }} - {{ subj.name }} (Max: {{ subj.max_internal_marks }})
+            </option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="saas-card p-3 px-4">
+      <div class="fw-semibold small mb-1">Active Attendance-to-Marks Slabs</div>
+      <div class="d-flex flex-wrap gap-1">
+        {% for r in rules %}
+          <span class="badge bg-primary-subtle text-primary">{{ r.min_percentage|floatformat:0 }}-{{ r.max_percentage|floatformat:0 }}%: {{ r.marks_awarded }}m</span>
+        {% empty %}
+          <span class="text-secondary small">Proportional calculation active</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if selected_subject %}
+  <div class="saas-card overflow-hidden">
+    <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+      <h6 class="fw-bold mb-0">{{ selected_subject.code }} - {{ selected_subject.name }}</h6>
+      <span class="text-secondary small">Max Internal Marks: {{ selected_subject.max_internal_marks }}</span>
+    </div>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_subject_marks">
+      <input type="hidden" name="subject_id" value="{{ selected_subject.id }}">
+      <div class="table-responsive">
+        <table class="table table-saas mb-0">
+          <thead>
+            <tr>
+              <th>Register No</th>
+              <th>Student Name</th>
+              <th>Classes (P/T)</th>
+              <th>Attendance %</th>
+              <th>Attendance Marks</th>
+              <th style="width: 150px;">Assessment Marks</th>
+              <th>Total Internal</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <td class="fw-semibold">{{ row.student.register_number }}</td>
+                <td>{{ row.student.user.get_display_name }}</td>
+                <td>{{ row.stats.present_days }} / {{ row.stats.total_classes }}</td>
+                <td>
+                  <span class="status-pill {% if row.stats.attendance_percentage >= 75 %}pill-present{% else %}pill-absent{% endif %}">
+                    {{ row.stats.attendance_percentage }}%
+                  </span>
+                </td>
+                <td class="fw-semibold">{{ row.stats.attendance_marks }}</td>
+                <td>
+                  <input type="number" step="0.5" min="0" max="{{ selected_subject.max_internal_marks }}"
+                         name="assessment_{{ row.student.id }}"
+                         value="{{ row.stats.assessment_marks }}"
+                         class="form-control form-control-sm">
+                </td>
+                <td class="fw-bold text-primary">{{ row.stats.total_marks }} / {{ selected_subject.max_internal_marks }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="7" class="text-center text-secondary py-4">No students in this class.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if rows %}
+        <div class="p-3 px-4 border-top bg-light text-end">
+          <button type="submit" class="btn btn-primary px-4">Save Internal Marks</button>
+        </div>
+      {% endif %}
+    </form>
+  </div>
+{% endif %}
+{% endblock %}

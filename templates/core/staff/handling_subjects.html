@@ -1,0 +1,43 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Handling Subjects - AttendanceTracker{% endblock %}
+
+{% block sidebar_nav %}
+  {% include 'core/staff/_sidebar.html' %}
+{% endblock %}
+
+{% block breadcrumb %}Staff Portal / Handling Subjects{% endblock %}
+{% block page_heading %}My Handling Subjects{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  {% for alloc in allocations %}
+    <div class="col-md-6 col-xl-4">
+      <div class="saas-card p-4 h-100 d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="badge bg-primary-subtle text-primary fw-semibold">{{ alloc.subject.code }}</span>
+          <span class="badge bg-light text-dark border">{{ alloc.student_count }} Students</span>
+        </div>
+        <h5 class="fw-bold mb-1">{{ alloc.subject.name }}</h5>
+        <p class="text-secondary small mb-3">
+          <i class="bi bi-building me-1"></i> {{ alloc.class_section.display_name }}
+        </p>
+        <div class="mt-auto d-flex gap-2">
+          <a href="{% url 'mark_attendance' alloc.id %}" class="btn btn-primary btn-sm flex-grow-1">
+            <i class="bi bi-check2-square me-1"></i> Mark Attendance
+          </a>
+          <a href="{% url 'attendance_records' alloc.id %}" class="btn btn-light border btn-sm">
+            <i class="bi bi-clock-history me-1"></i> Records
+          </a>
+        </div>
+      </div>
+    </div>
+  {% empty %}
+    <div class="col-12">
+      <div class="saas-card p-5 text-center text-secondary">
+        No subjects are currently assigned to you. Contact the College Admin for subject allocation.
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

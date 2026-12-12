@@ -1,0 +1,75 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Staff Dashboard - AttendanceTracker{% endblock %}
+
+{% block sidebar_nav %}
+  {% include 'core/staff/_sidebar.html' %}
+{% endblock %}
+
+{% block breadcrumb %}Staff Portal / Home{% endblock %}
+{% block page_heading %}Welcome, {{ staff.user.get_display_name }}{% endblock %}
+
+{% block topbar_actions %}
+  <span class="badge bg-light text-dark border px-3 py-2 rounded-3">
+    <i class="bi bi-person-badge me-1 text-primary"></i> {{ staff.unique_id }}
+  </span>
+  <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-3">
+    Dept: {{ staff.department.code }}
+  </span>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4 mt-1">
+  <!-- 1. Class Incharge Card -->
+  <div class="col-md-6">
+    <div class="saas-card p-4 h-100 d-flex flex-column">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <div class="kpi-icon-pill" style="background: #eff6ff; color: #2563eb; width: 52px; height: 52px; font-size: 1.5rem;">
+          <i class="bi bi-people-fill"></i>
+        </div>
+        {% if staff.is_class_incharge_authorized %}
+          <span class="status-pill pill-present">Authorized</span>
+        {% else %}
+          <span class="status-pill pill-warning">Not Assigned</span>
+        {% endif %}
+      </div>
+      <h4 class="fw-bold mb-2">Class Incharge</h4>
+      <p class="text-secondary small flex-grow-1">
+        {% if incharge_class %}
+          Currently assigned to <strong>{{ incharge_class.display_name }}</strong>. Manage student records, view attendance reports, and calculate subject-wise internal marks.
+        {% elif staff.is_class_incharge_authorized %}
+          You are authorized as a Class Incharge. Select your class section to manage students, attendance reports, and internal marks.
+        {% else %}
+          You do not have Class Incharge permissions. Contact the College Admin if you need Class Incharge access.
+        {% endif %}
+      </p>
+      {% if staff.is_class_incharge_authorized %}
+        <a href="{% url 'class_incharge_home' %}" class="btn btn-primary w-100 py-2 mt-2">
+          <i class="bi bi-arrow-right-circle me-1"></i> Open Class Incharge Workspace
+        </a>
+      {% else %}
+        <button class="btn btn-light border w-100 py-2 mt-2" disabled>Restricted to Class Incharges</button>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- 2. Handling Subjects Card -->
+  <div class="col-md-6">
+    <div class="saas-card p-4 h-100 d-flex flex-column">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <div class="kpi-icon-pill" style="background: #dcfce7; color: #15803d; width: 52px; height: 52px; font-size: 1.5rem;">
+          <i class="bi bi-journal-check"></i>
+        </div>
+        <span class="status-pill pill-info">{{ allocations_count }} Subject{{ allocations_count|pluralize }}</span>
+      </div>
+      <h4 class="fw-bold mb-2">Handling Subjects</h4>
+      <p class="text-secondary small flex-grow-1">
+        View all subjects and classes allocated to you, mark daily attendance (Present / Absent) without duplicates, and review date-wise attendance registers.
+      </p>
+      <a href="{% url 'handling_subjects_home' %}" class="btn btn-success w-100 py-2 mt-2" style="border-radius: 10px;">
+        <i class="bi bi-calendar2-check me-1"></i> Open Handling Subjects
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

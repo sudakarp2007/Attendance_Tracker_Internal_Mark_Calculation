@@ -1,0 +1,57 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Class Reports - AttendanceTracker{% endblock %}
+
+{% block sidebar_nav %}
+  {% include 'core/staff/_sidebar.html' %}
+{% endblock %}
+
+{% block breadcrumb %}Class Incharge / Reports{% endblock %}
+{% block page_heading %}Attendance &amp; Performance Report - {{ incharge_class.display_name }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="?export=csv" class="btn btn-outline-primary btn-sm rounded-3">
+    <i class="bi bi-download me-1"></i> Export CSV
+  </a>
+{% endblock %}
+
+{% block content %}
+<div class="saas-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-saas mb-0">
+      <thead>
+        <tr>
+          <th>Register No</th>
+          <th>Roll No</th>
+          <th>Student Name</th>
+          <th>Total Sessions</th>
+          <th>Present</th>
+          <th>Absent</th>
+          <th>Attendance %</th>
+          <th>Avg Internal Marks</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in report_rows %}
+          <tr>
+            <td class="fw-semibold">{{ r.student.register_number }}</td>
+            <td>{{ r.student.roll_number|default:"-" }}</td>
+            <td>{{ r.student.user.get_display_name }}</td>
+            <td>{{ r.total_days }}</td>
+            <td><span class="status-pill pill-present">{{ r.present_days }}</span></td>
+            <td><span class="status-pill pill-absent">{{ r.absent_days }}</span></td>
+            <td class="fw-bold">{{ r.percentage }}%</td>
+            <td class="fw-bold text-primary">{{ r.avg_internal }}</td>
+            <td class="text-end">
+              <a href="{% url 'class_incharge_student_detail' r.student.id %}" class="btn btn-sm btn-light border">Details</a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="9" class="text-center text-secondary py-4">No student records available.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

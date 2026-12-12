@@ -1,0 +1,129 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Mark Attendance - AttendanceTracker{% endblock %}
+
+{% block sidebar_nav %}
+  {% include 'core/staff/_sidebar.html' %}
+{% endblock %}
+
+{% block breadcrumb %}Handling Subjects / Mark Attendance{% endblock %}
+{% block page_heading %}{{ allocation.subject.code }} - {{ allocation.subject.name }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'attendance_records' allocation.id %}" class="btn btn-light border btn-sm rounded-3">
+    <i class="bi bi-clock-history me-1"></i> View Records
+  </a>
+{% endblock %}
+
+{% block content %}
+<div class="saas-card p-3 px-4 mb-4">
+  <form method="get" class="row g-2 align-items-center">
+    <div class="col-md-5">
+      <div class="fw-semibold">{{ allocation.class_section.display_name }}</div>
+      <small class="text-secondary">Select date to mark or verify attendance</small>
+    </div>
+    <div class="col-md-4">
+      <input type="date" name="date" value="{{ selected_date }}" class="form-control form-control-sm" onchange="this.form.submit()">
+    </div>
+    <div class="col-md-3 text-md-end">
+      <button type="submit" class="btn btn-light border btn-sm w-100">Load Date</button>
+    </div>
+  </form>
+</div>
+
+{% if already_marked %}
+  <div class="alert alert-info rounded-3">
+    <i class="bi bi-info-circle-fill me-1"></i>
+    Attendance for <strong>{{ allocation.subject.code }}</strong> on <strong>{{ selected_date }}</strong> has already been recorded. Duplicate entries are prevented.
+  </div>
+  <div class="saas-card overflow-hidden">
+    <div class="table-responsive">
+      <table class="table table-saas mb-0">
+        <thead>
+          <tr>
+            <th>Register No</th>
+            <th>Roll No</th>
+            <th>Student Name</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for rec in existing_records %}
+            <tr>
+              <td class="fw-semibold">{{ rec.student.register_number }}</td>
+              <td>{{ rec.student.roll_number|default:"-" }}</td>
+              <td>{{ rec.student.user.get_display_name }}</td>
+              <td>
+                <span class="status-pill {% if rec.status == 'PRESENT' %}pill-present{% else %}pill-absent{% endif %}">
+                  {{ rec.get_status_display }}
+                </span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% else %}
+  <div class="saas-card overflow-hidden">
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="date" value="{{ selected_date }}">
+      <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0">Student Attendance Sheet ({{ selected_date }})</h6>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-sm btn-outline-success" onclick="markAll('PRESENT')">Mark All Present</button>
+          <button type="button" class="btn btn-sm btn-outline-danger" onclick="markAll('ABSENT')">Mark All Absent</button>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-saas mb-0">
+          <thead>
+            <tr>
+              <th>Register No</th>
+              <th>Roll No</th>
+              <th>Student Name</th>
+              <th class="text-center">Attendance Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for stu in students %}
+              <tr>
+                <td class="fw-semibold">{{ stu.register_number }}</td>
+                <td>{{ stu.roll_number|default:"-" }}</td>
+                <td>{{ stu.user.get_display_name }}</td>
+                <td class="text-center">
+                  <div class="btn-group btn-group-sm" role="group">
+                    <input type="radio" class="btn-check att-radio" name="status_{{ stu.id }}" id="p_{{ stu.id }}" value="PRESENT" checked>
+                    <label class="btn btn-outline-success px-3" for="p_{{ stu.id }}">Present</label>
+
+                    <input type="radio" class="btn-check att-radio" name="status_{{ stu.id }}" id="a_{{ stu.id }}" value="ABSENT">
+                    <label class="btn btn-outline-danger px-3" for="a_{{ stu.id }}">Absent</label>
+                  </div>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="text-center text-secondary py-4">No students enrolled in this class yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if students %}
+        <div class="p-3 px-4 border-top bg-light text-end">
+          <button type="submit" class="btn btn-primary px-4">Submit Attendance</button>
+        </div>
+      {% endif %}
+    </form>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function markAll(status) {
+    document.querySelectorAll('.att-radio[value="' + status + '"]').forEach(el => {
+      el.checked = true;
+    });
+  }
+</script>
+{% endblock %}
