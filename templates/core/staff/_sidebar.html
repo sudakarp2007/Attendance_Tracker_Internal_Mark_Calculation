@@ -5,6 +5,9 @@
   <a href="{% url 'class_incharge_home' %}" class="nav-item-link {% if 'class_incharge' in request.resolver_match.url_name %}active{% endif %}">
     <i class="bi bi-people-fill"></i> Class Incharge
   </a>
+  <a href="{% if request.user.staff_profile.incharge_class %}{% url 'class_incharge_student_add' %}{% else %}{% url 'class_incharge_home' %}{% endif %}" class="nav-item-link {% if request.resolver_match.url_name == 'class_incharge_student_add' %}active{% endif %}">
+    <i class="bi bi-person-plus-fill"></i> Create New User
+  </a>
   <a href="{% url 'class_incharge_marks' %}" class="nav-item-link {% if request.resolver_match.url_name == 'class_incharge_marks' %}active{% endif %}">
     <i class="bi bi-calculator"></i> Internal Marks
   </a>

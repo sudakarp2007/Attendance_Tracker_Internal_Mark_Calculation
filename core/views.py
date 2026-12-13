@@ -13,6 +13,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from .decorators import class_incharge_required, role_required
 from .forms import (
+    AdminCreateUserForm,
     AdminLoginForm,
     ClassSectionForm,
     DepartmentForm,
@@ -843,3 +844,87 @@ def mark_rules(request):
         'rules': rules,
         'form': form,
     })
+
+
+@role_required(User.Role.ADMIN)
+def admin_user_create(request):
+    form = AdminCreateUserForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        role = form.cleaned_data['role']
+        full_name = form.cleaned_data['full_name'].strip()
+        email = (form.cleaned_data.get('email') or '').strip()
+        password = form.cleaned_data.get('password') or ''
+
+        if role == User.Role.STUDENT:
+            reg_no = (form.cleaned_data.get('register_number') or '').strip()
+            dob = form.cleaned_data.get('dob')
+            cls = form.cleaned_data.get('class_section')
+            if not reg_no or not dob or not cls:
+                messages.error(request, 'Register Number, Date of Birth, and Class Section are required for a Student.')
+            elif User.objects.filter(username__iexact=reg_no).exists() or Student.objects.filter(register_number__iexact=reg_no).exists():
+                messages.error(request, f'Student with Register Number {reg_no} already exists.')
+            else:
+                with transaction.atomic():
+                    user = User.objects.create_user(
+                        username=reg_no,
+                        email=email,
+                        full_name=full_name,
+                        role=User.Role.STUDENT,
+                        password=dob.strftime('%Y-%m-%d'),
+                    )
+                    Student.objects.create(
+                        user=user,
+                        register_number=reg_no,
+                        roll_number=(form.cleaned_data.get('roll_number') or '').strip(),
+                        dob=dob,
+                        class_section=cls,
+                        email=email,
+                    )
+                messages.success(request, f'Student user {full_name} ({reg_no}) created.')
+                return redirect('admin_dashboard')
+
+        elif role == User.Role.STAFF:
+            uid = (form.cleaned_data.get('unique_id') or '').strip()
+            dept = form.cleaned_data.get('department')
+            if not uid or not dept or not password:
+                messages.error(request, 'Unique ID, Department, and Password are required for Staff.')
+            elif User.objects.filter(username__iexact=uid).exists() or Staff.objects.filter(unique_id__iexact=uid).exists():
+                messages.error(request, f'Staff with Unique ID {uid} already exists.')
+            else:
+                with transaction.atomic():
+                    user = User.objects.create_user(
+                        username=uid,
+                        email=email,
+                        full_name=full_name,
+                        role=User.Role.STAFF,
+                        password=password,
+                    )
+                    Staff.objects.create(
+                        user=user,
+                        unique_id=uid,
+                        department=dept,
+                        designation=(form.cleaned_data.get('designation') or 'Assistant Professor').strip(),
+                        is_class_incharge_authorized=bool(form.cleaned_data.get('is_class_incharge_authorized')),
+                    )
+                messages.success(request, f'Staff user {full_name} ({uid}) created.')
+                return redirect('staff_list')
+
+        elif role == User.Role.ADMIN:
+            if not email or not password:
+                messages.error(request, 'Gmail ID and Password are required for College Admin.')
+            elif User.objects.filter(email__iexact=email).exists() or User.objects.filter(username__iexact=email).exists():
+                messages.error(request, f'An account with email {email} already exists.')
+            else:
+                User.objects.create_user(
+                    username=email,
+                    email=email,
+                    full_name=full_name,
+                    role=User.Role.ADMIN,
+                    password=password,
+                    is_staff=True,
+                    is_superuser=True,
+                )
+                messages.success(request, f'College Admin user {full_name} ({email}) created.')
+                return redirect('admin_dashboard')
+
+    return render(request, 'core/admin/user_create.html', {'form': form})

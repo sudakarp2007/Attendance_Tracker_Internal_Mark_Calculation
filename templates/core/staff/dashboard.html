@@ -10,6 +10,12 @@
 {% block page_heading %}Welcome, {{ staff.user.get_display_name }}{% endblock %}
 
 {% block topbar_actions %}
+  {% if staff.is_class_incharge_authorized %}
+    <a href="{% if incharge_class %}{% url 'class_incharge_student_add' %}{% else %}{% url 'class_incharge_home' %}{% endif %}"
+       class="btn btn-light border btn-sm rounded-3" title="Create New Student User">
+      <i class="bi bi-person-plus-fill text-primary me-1"></i> Create User
+    </a>
+  {% endif %}
   <span class="badge bg-light text-dark border px-3 py-2 rounded-3">
     <i class="bi bi-person-badge me-1 text-primary"></i> {{ staff.unique_id }}
   </span>

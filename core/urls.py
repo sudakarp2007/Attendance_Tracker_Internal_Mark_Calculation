@@ -36,5 +36,6 @@ urlpatterns = [
     path('college-admin/staff/add/', views.staff_create, name='staff_create'),
     path('college-admin/staff/<int:staff_id>/edit/', views.staff_edit, name='staff_edit'),
     path('college-admin/staff/<int:staff_id>/delete/', views.staff_delete, name='staff_delete'),
+    path('college-admin/users/create/', views.admin_user_create, name='admin_user_create'),
     path('college-admin/mark-rules/', views.mark_rules, name='mark_rules'),
 ]

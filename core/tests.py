@@ -111,6 +111,18 @@ class CollegePortalTests(TestCase):
         self.assertEqual(self.client.get(reverse('department_detail', args=[dept_id])).status_code, 200)
         self.assertEqual(self.client.get(reverse('staff_list')).status_code, 200)
         self.assertEqual(self.client.get(reverse('mark_rules')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('admin_user_create')).status_code, 200)
+        create_res = self.client.post(reverse('admin_user_create'), {
+            'role': 'STUDENT',
+            'full_name': 'Arjun K.',
+            'email': 'arjun@college.edu',
+            'register_number': '2023CSE088',
+            'roll_number': '26CSE88',
+            'dob': '2005-06-15',
+            'class_section': ClassSection.objects.first().id,
+        })
+        self.assertRedirects(create_res, reverse('admin_dashboard'))
+        self.assertTrue(Student.objects.filter(register_number='2023CSE088').exists())
 
     def test_json_api_endpoints_for_postman(self):
         self.assertEqual(self.client.get('/api/health/').status_code, 200)

@@ -1,0 +1,116 @@
+{% extends 'base_dashboard.html' %}
+
+{% block title %}Create New User - AttendanceTracker{% endblock %}
+
+{% block sidebar_nav %}
+  {% include 'core/admin/_sidebar.html' %}
+{% endblock %}
+
+{% block breadcrumb %}College Admin / Create New User{% endblock %}
+{% block page_heading %}Create New User{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{% url 'admin_dashboard' %}" class="btn btn-light border btn-sm rounded-3">Back to Dashboard</a>
+{% endblock %}
+
+{% block content %}
+<div class="saas-card p-4" style="max-width: 760px;">
+  <form method="post">
+    {% csrf_token %}
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label small fw-medium">User Role</label>
+        {{ form.role }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-medium">Full Name</label>
+        {{ form.full_name }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-medium">Email / Gmail ID</label>
+        {{ form.email }}
+      </div>
+      <div class="col-md-6" id="passwordGroup">
+        <label class="form-label small fw-medium">Password</label>
+        {{ form.password }}
+      </div>
+
+      <!-- Student Fields -->
+      <div class="col-12 role-section" id="studentFields">
+        <hr class="my-2">
+        <div class="fw-semibold small text-primary mb-2">Student Details</div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-medium">Register Number</label>
+            {{ form.register_number }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-medium">Roll Number</label>
+            {{ form.roll_number }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-medium">Date of Birth</label>
+            {{ form.dob }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-medium">Class Section</label>
+            {{ form.class_section }}
+          </div>
+        </div>
+      </div>
+
+      <!-- Staff Fields -->
+      <div class="col-12 role-section d-none" id="staffFields">
+        <hr class="my-2">
+        <div class="fw-semibold small text-success mb-2">Staff Details</div>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label small fw-medium">Staff Unique ID</label>
+            {{ form.unique_id }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-medium">Department</label>
+            {{ form.department }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-medium">Designation</label>
+            {{ form.designation }}
+          </div>
+          <div class="col-12">
+            <div class="form-check">
+              {{ form.is_class_incharge_authorized }}
+              <label class="form-check-label small fw-medium">Authorize as Class Incharge</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flex gap-2 mt-4">
+      <button type="submit" class="btn btn-primary px-4">
+        <i class="bi bi-person-plus-fill me-1"></i> Create User
+      </button>
+      <a href="{% url 'admin_dashboard' %}" class="btn btn-light border px-4">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const roleSelect = document.getElementById('id_user_role');
+  const studentFields = document.getElementById('studentFields');
+  const staffFields = document.getElementById('staffFields');
+  const passwordGroup = document.getElementById('passwordGroup');
+
+  function toggleRoleFields() {
+    const val = roleSelect.value;
+    studentFields.classList.toggle('d-none', val !== 'STUDENT');
+    staffFields.classList.toggle('d-none', val !== 'STAFF');
+    passwordGroup.classList.toggle('d-none', val === 'STUDENT');
+  }
+
+  roleSelect.addEventListener('change', toggleRoleFields);
+  toggleRoleFields();
+</script>
+{% endblock %}

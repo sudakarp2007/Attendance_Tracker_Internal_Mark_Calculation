@@ -7,6 +7,9 @@
 <a href="{% url 'staff_list' %}" class="nav-item-link {% if 'staff_' in request.resolver_match.url_name %}active{% endif %}">
   <i class="bi bi-person-badge"></i> Staff Management
 </a>
+<a href="{% url 'admin_user_create' %}" class="nav-item-link {% if request.resolver_match.url_name == 'admin_user_create' %}active{% endif %}">
+  <i class="bi bi-person-plus-fill"></i> Create New User
+</a>
 <a href="{% url 'mark_rules' %}" class="nav-item-link {% if request.resolver_match.url_name == 'mark_rules' %}active{% endif %}">
   <i class="bi bi-sliders"></i> Internal Mark Rules
 </a>
