@@ -220,3 +220,90 @@ class AdminCreateUserForm(forms.Form):
         required=False,
         widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}),
     )
+
+
+class PublicRegisterUserForm(forms.Form):
+    ROLE_CHOICES = [
+        ('STUDENT', 'Student'),
+        ('STAFF', 'Staff'),
+    ]
+    role = forms.ChoiceField(
+        choices=ROLE_CHOICES,
+        widget=forms.Select(attrs={'class': 'form-select', 'id': 'id_reg_role'}),
+    )
+    full_name = forms.CharField(
+        max_length=150,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Full Name'}),
+    )
+    email = forms.EmailField(
+        required=False,
+        widget=forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'email@college.edu'}),
+    )
+    password = forms.CharField(
+        required=False,
+        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Create Password (for Staff)'}),
+    )
+    register_number = forms.CharField(
+        max_length=30,
+        required=False,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'e.g. 2023CSE050'}),
+    )
+    dob = forms.DateField(
+        required=False,
+        widget=forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+        label='Date of Birth',
+    )
+    class_section = forms.ModelChoiceField(
+        queryset=ClassSection.objects.select_related('department').all(),
+        required=False,
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    unique_id = forms.CharField(
+        max_length=30,
+        required=False,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'e.g. STF-CSE-010'}),
+    )
+    department = forms.ModelChoiceField(
+        queryset=Department.objects.all(),
+        required=False,
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+
+
+class ForgotPasswordForm(forms.Form):
+    ROLE_CHOICES = [
+        ('STAFF', 'Staff'),
+        ('ADMIN', 'College Admin'),
+        ('STUDENT', 'Student (Reset DOB)'),
+    ]
+    role = forms.ChoiceField(
+        choices=ROLE_CHOICES,
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    identifier = forms.CharField(
+        max_length=150,
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Staff Unique ID / Admin Gmail / Student Reg No'}),
+        label='Account ID / Email',
+    )
+    email = forms.EmailField(
+        required=False,
+        widget=forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'Registered Email (optional verification)'}),
+    )
+
+
+class ResetPasswordForm(forms.Form):
+    new_password = forms.CharField(
+        required=False,
+        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Enter New Password'}),
+        label='New Password',
+    )
+    confirm_password = forms.CharField(
+        required=False,
+        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Confirm New Password'}),
+        label='Confirm Password',
+    )
+    new_dob = forms.DateField(
+        required=False,
+        widget=forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+        label='New Date of Birth (Students only)',
+    )

@@ -10,6 +10,9 @@ urlpatterns = [
     path('login/student/', views.student_login, name='student_login'),
     path('login/staff/', views.staff_login, name='staff_login'),
     path('login/admin/', views.admin_login, name='admin_login'),
+    path('register/', views.register_user, name='register_user'),
+    path('forgot-password/', views.forgot_password, name='forgot_password'),
+    path('reset-password/<str:token>/', views.reset_password, name='reset_password'),
 
     # Student
     path('student/dashboard/', views.student_dashboard, name='student_dashboard'),

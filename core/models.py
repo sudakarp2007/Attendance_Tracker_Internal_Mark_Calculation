@@ -284,3 +284,23 @@ class InternalMark(models.Model):
 
     def __str__(self):
         return f"{self.student.register_number} | {self.subject.code} | {self.total_marks}"
+
+
+class PasswordResetToken(models.Model):
+    """Database-backed password reset token for Staff, Admin, and Student accounts."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='reset_tokens',
+    )
+    token = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    is_used = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.user.username} | used={self.is_used}"

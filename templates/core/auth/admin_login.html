@@ -37,6 +37,11 @@
         </div>
         <button type="submit" class="btn btn-dark w-100 py-2" style="border-radius: 10px;">Sign In to Admin Portal</button>
       </form>
+      <div class="d-flex justify-content-end align-items-center mt-3 pt-3 border-top small">
+        <a href="{% url 'forgot_password' %}?role=ADMIN" class="text-decoration-none text-secondary">
+          <i class="bi bi-key me-1"></i> Forgot Password?
+        </a>
+      </div>
     </div>
   </div>
 </div>

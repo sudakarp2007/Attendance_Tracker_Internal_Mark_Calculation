@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+
+{% block title %}Create New User - AttendanceTracker{% endblock %}
+
+{% block body %}
+<div class="landing-hero d-flex align-items-center justify-content-center py-5">
+  <div class="container" style="max-width: 520px;">
+    <a href="{% url 'landing' %}" class="text-decoration-none text-secondary small d-inline-flex align-items-center gap-1 mb-3">
+      <i class="bi bi-arrow-left"></i> Back to Role Selection
+    </a>
+    <div class="saas-card p-4 p-md-5">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <div class="kpi-icon-pill" style="background: #eff6ff; color: #2563eb; width: 44px; height: 44px; font-size: 1.25rem;">
+          <i class="bi bi-person-plus-fill"></i>
+        </div>
+        <div>
+          <h4 class="fw-bold mb-0">Create New User</h4>
+          <small class="text-secondary">Register a new Student or Staff account</small>
+        </div>
+      </div>
+
+      {% if messages %}
+        {% for message in messages %}
+          <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} py-2 small rounded-3">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+
+      <form method="post">
+        {% csrf_token %}
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-medium small">Role</label>
+            {{ form.role }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-medium small">Full Name</label>
+            {{ form.full_name }}
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-medium small">Email</label>
+            {{ form.email }}
+          </div>
+
+          <div class="col-12" id="pubStudentFields">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-medium small">Register Number</label>
+                {{ form.register_number }}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-medium small">Date of Birth</label>
+                {{ form.dob }}
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-medium small">Class Section</label>
+                {{ form.class_section }}
+              </div>
+            </div>
+          </div>
+
+          <div class="col-12 d-none" id="pubStaffFields">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-medium small">Staff Unique ID</label>
+                {{ form.unique_id }}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-medium small">Department</label>
+                {{ form.department }}
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-medium small">Password</label>
+                {{ form.password }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary w-100 py-2 mt-4">
+          <i class="bi bi-person-plus-fill me-1"></i> Create New User
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const regRole = document.getElementById('id_reg_role');
+  const stuBox = document.getElementById('pubStudentFields');
+  const stfBox = document.getElementById('pubStaffFields');
+  function syncRegFields() {
+    const isStaff = regRole.value === 'STAFF';
+    stuBox.classList.toggle('d-none', isStaff);
+    stfBox.classList.toggle('d-none', !isStaff);
+  }
+  regRole.addEventListener('change', syncRegFields);
+  syncRegFields();
+</script>
+{% endblock %}

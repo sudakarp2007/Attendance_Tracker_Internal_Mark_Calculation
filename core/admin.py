@@ -6,6 +6,7 @@ from .models import (
     Department,
     InternalMark,
     InternalMarkRule,
+    PasswordResetToken,
     Staff,
     Student,
     Subject,
@@ -32,3 +33,4 @@ admin.site.register(Student)
 admin.site.register(Attendance)
 admin.site.register(InternalMarkRule)
 admin.site.register(InternalMark)
+admin.site.register(PasswordResetToken)

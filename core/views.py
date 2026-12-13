@@ -1,6 +1,7 @@
 import csv
 import json
-from datetime import date
+import uuid
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.contrib import messages
@@ -10,6 +11,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
 from .decorators import class_incharge_required, role_required
 from .forms import (
@@ -17,7 +19,10 @@ from .forms import (
     AdminLoginForm,
     ClassSectionForm,
     DepartmentForm,
+    ForgotPasswordForm,
     InternalMarkRuleForm,
+    PublicRegisterUserForm,
+    ResetPasswordForm,
     StaffForm,
     StaffLoginForm,
     StudentForm,
@@ -31,6 +36,7 @@ from .models import (
     Department,
     InternalMark,
     InternalMarkRule,
+    PasswordResetToken,
     Staff,
     Student,
     Subject,
@@ -129,6 +135,160 @@ def admin_login(request):
 def logout_view(request):
     logout(request)
     return redirect('landing')
+
+
+def register_user(request):
+    if request.user.is_authenticated:
+        return redirect('dashboard_redirect')
+    initial_role = request.GET.get('role', 'STUDENT').upper()
+    if initial_role not in ('STUDENT', 'STAFF'):
+        initial_role = 'STUDENT'
+    form = PublicRegisterUserForm(request.POST or None, initial={'role': initial_role})
+    if request.method == 'POST' and form.is_valid():
+        role = form.cleaned_data['role']
+        full_name = form.cleaned_data['full_name'].strip()
+        email = (form.cleaned_data.get('email') or '').strip()
+        password = form.cleaned_data.get('password') or ''
+
+        if role == 'STUDENT':
+            reg_no = (form.cleaned_data.get('register_number') or '').strip()
+            dob = form.cleaned_data.get('dob')
+            cls = form.cleaned_data.get('class_section')
+            if not reg_no or not dob or not cls:
+                messages.error(request, 'Register Number, Date of Birth, and Class Section are required.')
+            elif User.objects.filter(username__iexact=reg_no).exists() or Student.objects.filter(register_number__iexact=reg_no).exists():
+                messages.error(request, f'Student with Register Number {reg_no} already exists.')
+            else:
+                with transaction.atomic():
+                    user = User.objects.create_user(
+                        username=reg_no,
+                        email=email,
+                        full_name=full_name,
+                        role=User.Role.STUDENT,
+                        password=dob.strftime('%Y-%m-%d'),
+                    )
+                    Student.objects.create(
+                        user=user,
+                        register_number=reg_no,
+                        roll_number=reg_no,
+                        dob=dob,
+                        class_section=cls,
+                        email=email,
+                    )
+                messages.success(request, f'Student account created! Sign in with Register No {reg_no} and your DOB.')
+                return redirect('student_login')
+
+        elif role == 'STAFF':
+            uid = (form.cleaned_data.get('unique_id') or '').strip()
+            dept = form.cleaned_data.get('department')
+            if not uid or not dept or not password:
+                messages.error(request, 'Staff Unique ID, Department, and Password are required.')
+            elif User.objects.filter(username__iexact=uid).exists() or Staff.objects.filter(unique_id__iexact=uid).exists():
+                messages.error(request, f'Staff with Unique ID {uid} already exists.')
+            else:
+                with transaction.atomic():
+                    user = User.objects.create_user(
+                        username=uid,
+                        email=email,
+                        full_name=full_name,
+                        role=User.Role.STAFF,
+                        password=password,
+                    )
+                    Staff.objects.create(
+                        user=user,
+                        unique_id=uid,
+                        department=dept,
+                        designation='Assistant Professor',
+                    )
+                messages.success(request, f'Staff account created! Sign in with Unique ID {uid}.')
+                return redirect('staff_login')
+
+    return render(request, 'core/auth/register.html', {'form': form})
+
+
+def forgot_password(request):
+    if request.user.is_authenticated:
+        return redirect('dashboard_redirect')
+    initial_role = request.GET.get('role', 'STAFF').upper()
+    if initial_role not in ('STAFF', 'ADMIN', 'STUDENT'):
+        initial_role = 'STAFF'
+    form = ForgotPasswordForm(request.POST or None, initial={'role': initial_role})
+    if request.method == 'POST' and form.is_valid():
+        role = form.cleaned_data['role']
+        identifier = form.cleaned_data['identifier'].strip()
+        email = (form.cleaned_data.get('email') or '').strip()
+
+        target_user = None
+        if role == 'STAFF':
+            stf = Staff.objects.select_related('user').filter(unique_id__iexact=identifier).first()
+            target_user = stf.user if stf else None
+        elif role == 'ADMIN':
+            target_user = User.objects.filter(email__iexact=identifier, role=User.Role.ADMIN).first()
+        elif role == 'STUDENT':
+            stu = Student.objects.select_related('user').filter(register_number__iexact=identifier).first()
+            target_user = stu.user if stu else None
+
+        if target_user and email and target_user.email and target_user.email.lower() != email.lower():
+            target_user = None
+
+        if not target_user:
+            messages.error(request, 'No matching account found for the provided details.')
+        else:
+            token_str = uuid.uuid4().hex[:16]
+            PasswordResetToken.objects.create(
+                user=target_user,
+                token=token_str,
+                expires_at=timezone.now() + timedelta(minutes=30),
+            )
+            messages.success(request, 'Reset token generated in database. Set your new credentials below.')
+            return redirect('reset_password', token=token_str)
+
+    return render(request, 'core/auth/forgot_password.html', {'form': form})
+
+
+def reset_password(request, token):
+    reset_obj = get_object_or_404(PasswordResetToken.objects.select_related('user'), token=token)
+    if reset_obj.is_used or reset_obj.expires_at < timezone.now():
+        messages.error(request, 'This password reset token has expired or already been used.')
+        return redirect('forgot_password')
+
+    user = reset_obj.user
+    form = ResetPasswordForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        if user.role == User.Role.STUDENT:
+            new_dob = form.cleaned_data.get('new_dob')
+            if not new_dob:
+                messages.error(request, 'Please select your new Date of Birth.')
+            else:
+                with transaction.atomic():
+                    stu = user.student_profile
+                    stu.dob = new_dob
+                    stu.save(update_fields=['dob'])
+                    user.set_password(new_dob.strftime('%Y-%m-%d'))
+                    user.save(update_fields=['password'])
+                    reset_obj.is_used = True
+                    reset_obj.save(update_fields=['is_used'])
+                messages.success(request, 'Student Date of Birth updated! You can now log in.')
+                return redirect('student_login')
+        else:
+            pw1 = form.cleaned_data.get('new_password') or ''
+            pw2 = form.cleaned_data.get('confirm_password') or ''
+            if not pw1 or pw1 != pw2:
+                messages.error(request, 'Passwords do not match or are empty.')
+            else:
+                with transaction.atomic():
+                    user.set_password(pw1)
+                    user.save(update_fields=['password'])
+                    reset_obj.is_used = True
+                    reset_obj.save(update_fields=['is_used'])
+                messages.success(request, 'Password updated in database! Please sign in.')
+                return redirect('admin_login' if user.role == User.Role.ADMIN else 'staff_login')
+
+    return render(request, 'core/auth/reset_password.html', {
+        'form': form,
+        'reset_obj': reset_obj,
+        'target_user': user,
+    })
 
 
 # ---------------------------------------------------------------------------

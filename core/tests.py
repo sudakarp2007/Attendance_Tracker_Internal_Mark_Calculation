@@ -3,7 +3,7 @@ from django.core.management import call_command
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from .models import Attendance, ClassSection, Staff, Student, SubjectAllocation, User
+from .models import Attendance, ClassSection, PasswordResetToken, Staff, Student, SubjectAllocation, User
 
 
 class CollegePortalTests(TestCase):
@@ -132,3 +132,42 @@ class CollegePortalTests(TestCase):
         self.assertEqual(self.client.get('/api/students/2023CSE001/overview/').status_code, 200)
         self.assertEqual(self.client.get('/api/internal-marks/').status_code, 200)
         self.assertEqual(self.client.get('/api/mark-rules/').status_code, 200)
+
+    def test_public_register_and_forgot_password_flow(self):
+        # Register new staff user
+        reg_res = self.client.post(reverse('register_user'), {
+            'role': 'STAFF',
+            'full_name': 'Meena R.',
+            'email': 'meena@college.edu',
+            'unique_id': 'STF-CSE-099',
+            'department': ClassSection.objects.first().department_id,
+            'password': 'oldpass123',
+        })
+        self.assertRedirects(reg_res, reverse('staff_login'))
+        self.assertTrue(Staff.objects.filter(unique_id='STF-CSE-099').exists())
+
+        # Forgot password -> creates PasswordResetToken in DB
+        fp_res = self.client.post(reverse('forgot_password'), {
+            'role': 'STAFF',
+            'identifier': 'STF-CSE-099',
+            'email': 'meena@college.edu',
+        })
+        token_obj = PasswordResetToken.objects.filter(user__username='STF-CSE-099').first()
+        self.assertIsNotNone(token_obj)
+        self.assertRedirects(fp_res, reverse('reset_password', args=[token_obj.token]))
+
+        # Reset password -> marks token used and updates password
+        rp_res = self.client.post(reverse('reset_password', args=[token_obj.token]), {
+            'new_password': 'newpass456',
+            'confirm_password': 'newpass456',
+        })
+        self.assertRedirects(rp_res, reverse('staff_login'))
+        token_obj.refresh_from_db()
+        self.assertTrue(token_obj.is_used)
+
+        # Login with new password
+        login_res = self.client.post(reverse('staff_login'), {
+            'unique_id': 'STF-CSE-099',
+            'password': 'newpass456',
+        })
+        self.assertRedirects(login_res, reverse('staff_dashboard'))
