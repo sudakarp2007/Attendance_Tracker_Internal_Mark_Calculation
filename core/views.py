@@ -137,6 +137,12 @@ def logout_view(request):
     return redirect('landing')
 
 
+def csrf_failure(request, reason=''):
+    """Gracefully recover from stale CSRF tokens (e.g. multiple tabs or back button)."""
+    messages.warning(request, 'Your session was refreshed. Please try submitting again.')
+    return redirect(request.path or 'landing')
+
+
 def register_user(request):
     if request.user.is_authenticated:
         return redirect('dashboard_redirect')
