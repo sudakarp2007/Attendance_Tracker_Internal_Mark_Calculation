@@ -17,6 +17,29 @@
   {% block body %}{% endblock %}
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script>
+    document.addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-toggle-password]');
+      if (!btn) return;
+      const input = btn.closest('.input-group').querySelector('input');
+      const icon = btn.querySelector('i');
+      if (!input || !icon) return;
+      if (!input.dataset.visibleType) {
+        input.dataset.visibleType = input.type === 'password' ? 'text' : input.type;
+      }
+      if (input.type === 'password') {
+        input.type = input.dataset.visibleType;
+        icon.classList.remove('bi-eye');
+        icon.classList.add('bi-eye-slash');
+        btn.setAttribute('aria-label', 'Hide password');
+      } else {
+        input.type = 'password';
+        icon.classList.remove('bi-eye-slash');
+        icon.classList.add('bi-eye');
+        btn.setAttribute('aria-label', 'Show password');
+      }
+    });
+  </script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

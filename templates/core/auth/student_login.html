@@ -33,7 +33,12 @@
         </div>
         <div class="mb-4">
           <label class="form-label fw-medium small">Date of Birth</label>
-          {{ form.dob }}
+          <div class="input-group">
+            {{ form.dob }}
+            <button class="btn btn-outline-secondary" type="button" data-toggle-password aria-label="Hide password">
+              <i class="bi bi-eye-slash"></i>
+            </button>
+          </div>
         </div>
         <button type="submit" class="btn btn-primary w-100 py-2">Sign In to Student Portal</button>
       </form>
