@@ -1,7 +1,7 @@
 import json
 from datetime import date
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
@@ -150,6 +150,15 @@ def api_students(request):
                 phone=phone,
                 email=email,
             )
+            try:
+                with connection.cursor() as cur:
+                    cur.execute(
+                        'INSERT INTO students (register_number, full_name, date_of_birth, department_id, class_id, email) '
+                        'VALUES (%s, %s, %s, %s, %s, %s)',
+                        [reg_no, full_name, dob_val, cls.department_id, cls.id, email],
+                    )
+            except Exception:
+                pass
         return JsonResponse({
             'message': 'Student created',
             'student': {
@@ -230,6 +239,14 @@ def api_student_detail(request, register_number):
                 st.class_section = get_object_or_404(ClassSection, id=payload['class_id'])
             st.user.save()
             st.save()
+            try:
+                with connection.cursor() as cur:
+                    cur.execute(
+                        'UPDATE students SET full_name=%s, date_of_birth=%s, email=%s WHERE register_number=%s',
+                        [st.user.full_name, st.dob, st.email, st.register_number],
+                    )
+            except Exception:
+                pass
         return JsonResponse({
             'message': 'Student updated',
             'student': {
@@ -244,6 +261,11 @@ def api_student_detail(request, register_number):
     # DELETE
     reg = st.register_number
     st.user.delete()  # cascades to Student
+    try:
+        with connection.cursor() as cur:
+            cur.execute('DELETE FROM students WHERE register_number=%s', [reg])
+    except Exception:
+        pass
     return JsonResponse({'message': f'Student {reg} deleted'})
 
 
@@ -368,6 +390,35 @@ def api_mark_attendance(request):
         )
 
     return JsonResponse({'message': f'Recorded {created} attendance entries.', 'date': att_date.isoformat()}, status=201)
+
+
+@csrf_exempt
+@require_http_methods(['GET', 'PUT', 'DELETE'])
+def api_attendance_detail(request, att_id):
+    att = get_object_or_404(Attendance.objects.select_related('student__user', 'subject', 'class_section'), id=att_id)
+    if request.method == 'GET':
+        return JsonResponse({
+            'id': att.id,
+            'date': att.date.isoformat(),
+            'register_number': att.student.register_number,
+            'student_name': att.student.user.get_display_name(),
+            'subject_code': att.subject.code,
+            'status': att.status,
+        })
+    if request.method == 'PUT':
+        try:
+            payload = json.loads(request.body.decode('utf-8'))
+        except Exception:
+            return JsonResponse({'error': 'Invalid JSON payload'}, status=400)
+        new_status = (payload.get('status') or '').upper()
+        if new_status not in (Attendance.Status.PRESENT, Attendance.Status.ABSENT):
+            return JsonResponse({'error': 'status must be PRESENT or ABSENT'}, status=400)
+        att.status = new_status
+        att.save(update_fields=['status'])
+        return JsonResponse({'message': 'Attendance updated', 'id': att.id, 'status': att.status})
+
+    att.delete()
+    return JsonResponse({'message': f'Attendance {att_id} deleted'})
 
 
 @require_GET

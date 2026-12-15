@@ -11,6 +11,7 @@ urlpatterns = [
     path('students/<str:register_number>/', api_views.api_student_detail, name='api_student_detail'),
     path('attendance/', api_views.api_attendance_list, name='api_attendance_list'),
     path('attendance/mark/', api_views.api_mark_attendance, name='api_mark_attendance'),
+    path('attendance/<int:att_id>/', api_views.api_attendance_detail, name='api_attendance_detail'),
     path('internal-marks/', api_views.api_internal_marks, name='api_internal_marks'),
     path('mark-rules/', api_views.api_mark_rules, name='api_mark_rules'),
 ]
