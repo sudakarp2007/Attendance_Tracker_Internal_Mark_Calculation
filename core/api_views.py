@@ -88,8 +88,58 @@ def api_department_detail(request, dept_id):
     })
 
 
-@require_GET
+@csrf_exempt
+@require_http_methods(['GET', 'POST'])
 def api_staff_list(request):
+    if request.method == 'POST':
+        try:
+            payload = json.loads(request.body.decode('utf-8'))
+        except Exception:
+            return JsonResponse({'error': 'Invalid JSON payload'}, status=400)
+
+        uid = (payload.get('unique_id') or '').strip()
+        full_name = (payload.get('full_name') or '').strip()
+        dept_id = payload.get('department_id')
+        password = payload.get('password') or 'staff123'
+        email = (payload.get('email') or '').strip()
+        designation = (payload.get('designation') or 'Assistant Professor').strip()
+        phone = (payload.get('phone') or '').strip()
+        is_incharge = bool(payload.get('is_class_incharge_authorized', False))
+
+        if not uid or not full_name or not dept_id:
+            return JsonResponse({'error': 'unique_id, full_name, and department_id are required'}, status=400)
+        if Staff.objects.filter(unique_id__iexact=uid).exists() or User.objects.filter(username__iexact=uid).exists():
+            return JsonResponse({'error': f'Staff {uid} already exists'}, status=409)
+
+        dept = get_object_or_404(Department, id=dept_id)
+        with transaction.atomic():
+            user = User.objects.create_user(
+                username=uid,
+                email=email,
+                full_name=full_name,
+                role=User.Role.STAFF,
+                password=password,
+            )
+            stf = Staff.objects.create(
+                user=user,
+                unique_id=uid,
+                department=dept,
+                designation=designation,
+                phone=phone,
+                is_class_incharge_authorized=is_incharge,
+            )
+        return JsonResponse({
+            'message': 'Staff created',
+            'staff': {
+                'id': stf.id,
+                'unique_id': stf.unique_id,
+                'full_name': stf.user.get_display_name(),
+                'email': stf.user.email,
+                'department': stf.department.code,
+                'designation': stf.designation,
+            },
+        }, status=201)
+
     staff_qs = Staff.objects.select_related('user', 'department', 'incharge_class')
     data = [
         {
@@ -97,13 +147,169 @@ def api_staff_list(request):
             'unique_id': s.unique_id,
             'full_name': s.user.get_display_name(),
             'email': s.user.email,
+            'phone': s.phone,
+            'department_id': s.department_id,
             'department': s.department.code,
             'designation': s.designation,
+            'is_class_incharge_authorized': s.is_class_incharge_authorized,
             'incharge_class': s.incharge_class.display_name if getattr(s, 'incharge_class', None) else None,
         }
         for s in staff_qs
     ]
-    return JsonResponse({'staff': data})
+    return JsonResponse({'count': len(data), 'staff': data})
+
+
+@csrf_exempt
+@require_http_methods(['GET', 'PUT', 'DELETE'])
+def api_staff_detail(request, unique_id):
+    stf = get_object_or_404(
+        Staff.objects.select_related('user', 'department', 'incharge_class'),
+        unique_id__iexact=unique_id,
+    )
+    if request.method == 'GET':
+        return JsonResponse({
+            'id': stf.id,
+            'unique_id': stf.unique_id,
+            'full_name': stf.user.get_display_name(),
+            'email': stf.user.email,
+            'phone': stf.phone,
+            'department_id': stf.department_id,
+            'department': stf.department.code,
+            'designation': stf.designation,
+            'is_class_incharge_authorized': stf.is_class_incharge_authorized,
+        })
+
+    if request.method == 'PUT':
+        try:
+            payload = json.loads(request.body.decode('utf-8'))
+        except Exception:
+            return JsonResponse({'error': 'Invalid JSON payload'}, status=400)
+        with transaction.atomic():
+            if 'full_name' in payload:
+                stf.user.full_name = payload['full_name'].strip()
+            if 'email' in payload:
+                stf.user.email = payload['email'].strip()
+            if 'password' in payload and payload['password']:
+                stf.user.set_password(payload['password'])
+            if 'phone' in payload:
+                stf.phone = payload['phone'].strip()
+            if 'designation' in payload:
+                stf.designation = payload['designation'].strip()
+            if 'department_id' in payload:
+                stf.department = get_object_or_404(Department, id=payload['department_id'])
+            if 'is_class_incharge_authorized' in payload:
+                stf.is_class_incharge_authorized = bool(payload['is_class_incharge_authorized'])
+            stf.user.save()
+            stf.save()
+        return JsonResponse({
+            'message': 'Staff updated',
+            'staff': {
+                'unique_id': stf.unique_id,
+                'full_name': stf.user.get_display_name(),
+                'email': stf.user.email,
+                'phone': stf.phone,
+                'designation': stf.designation,
+                'department': stf.department.code,
+            },
+        })
+
+    uid = stf.unique_id
+    stf.user.delete()  # cascades to Staff
+    return JsonResponse({'message': f'Staff {uid} deleted'})
+
+
+@csrf_exempt
+@require_http_methods(['GET', 'POST'])
+def api_admins(request):
+    if request.method == 'POST':
+        try:
+            payload = json.loads(request.body.decode('utf-8'))
+        except Exception:
+            return JsonResponse({'error': 'Invalid JSON payload'}, status=400)
+
+        email = (payload.get('email') or '').strip()
+        full_name = (payload.get('full_name') or '').strip()
+        password = payload.get('password') or ''
+        if not email or not full_name or not password:
+            return JsonResponse({'error': 'email, full_name, and password are required'}, status=400)
+        if User.objects.filter(email__iexact=email).exists() or User.objects.filter(username__iexact=email).exists():
+            return JsonResponse({'error': f'Admin with email {email} already exists'}, status=409)
+
+        admin_user = User.objects.create_user(
+            username=email,
+            email=email,
+            full_name=full_name,
+            role=User.Role.ADMIN,
+            password=password,
+            is_staff=True,
+            is_superuser=True,
+        )
+        return JsonResponse({
+            'message': 'Admin created',
+            'admin': {
+                'id': admin_user.id,
+                'full_name': admin_user.get_display_name(),
+                'email': admin_user.email,
+                'role': admin_user.role,
+            },
+        }, status=201)
+
+    admins = User.objects.filter(role=User.Role.ADMIN).order_by('id')
+    data = [
+        {
+            'id': a.id,
+            'username': a.username,
+            'full_name': a.get_display_name(),
+            'email': a.email,
+            'is_active': a.is_active,
+        }
+        for a in admins
+    ]
+    return JsonResponse({'count': len(data), 'admins': data})
+
+
+@csrf_exempt
+@require_http_methods(['GET', 'PUT', 'DELETE'])
+def api_admin_detail(request, admin_id):
+    admin_user = get_object_or_404(User, id=admin_id, role=User.Role.ADMIN)
+    if request.method == 'GET':
+        return JsonResponse({
+            'id': admin_user.id,
+            'username': admin_user.username,
+            'full_name': admin_user.get_display_name(),
+            'email': admin_user.email,
+            'is_active': admin_user.is_active,
+        })
+
+    if request.method == 'PUT':
+        try:
+            payload = json.loads(request.body.decode('utf-8'))
+        except Exception:
+            return JsonResponse({'error': 'Invalid JSON payload'}, status=400)
+        if 'full_name' in payload:
+            admin_user.full_name = payload['full_name'].strip()
+        if 'email' in payload:
+            new_email = payload['email'].strip()
+            admin_user.email = new_email
+            admin_user.username = new_email
+        if 'password' in payload and payload['password']:
+            admin_user.set_password(payload['password'])
+        if 'is_active' in payload:
+            admin_user.is_active = bool(payload['is_active'])
+        admin_user.save()
+        return JsonResponse({
+            'message': 'Admin updated',
+            'admin': {
+                'id': admin_user.id,
+                'full_name': admin_user.get_display_name(),
+                'email': admin_user.email,
+                'is_active': admin_user.is_active,
+            },
+        })
+
+    email = admin_user.email
+    admin_user.delete()
+    return JsonResponse({'message': f'Admin {email} deleted'})
 
 
 @csrf_exempt

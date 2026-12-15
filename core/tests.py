@@ -152,6 +152,38 @@ class CollegePortalTests(TestCase):
         self.assertEqual(del_res.status_code, 200)
         self.assertFalse(Student.objects.filter(register_number='2023CSE777').exists())
 
+        # POST, GET, PUT, DELETE on /api/staff/
+        dept_id = ClassSection.objects.first().department_id
+        stf_post = self.client.post(
+            '/api/staff/',
+            data={'unique_id': 'STF-PM-01', 'full_name': 'Postman Staff', 'department_id': dept_id, 'email': 'pmstaff@college.edu', 'password': 'pass123'},
+            content_type='application/json',
+        )
+        self.assertEqual(stf_post.status_code, 201)
+        self.assertEqual(self.client.get('/api/staff/STF-PM-01/').status_code, 200)
+        self.assertEqual(
+            self.client.put('/api/staff/STF-PM-01/', data={'designation': 'Professor', 'phone': '9111222333'}, content_type='application/json').status_code,
+            200,
+        )
+        self.assertEqual(self.client.delete('/api/staff/STF-PM-01/').status_code, 200)
+        self.assertFalse(Staff.objects.filter(unique_id='STF-PM-01').exists())
+
+        # POST, GET, PUT, DELETE on /api/admins/
+        adm_post = self.client.post(
+            '/api/admins/',
+            data={'email': 'pmadmin@gmail.com', 'full_name': 'Postman Admin', 'password': 'admin123'},
+            content_type='application/json',
+        )
+        self.assertEqual(adm_post.status_code, 201)
+        adm_id = adm_post.json()['admin']['id']
+        self.assertEqual(self.client.get(f'/api/admins/{adm_id}/').status_code, 200)
+        self.assertEqual(
+            self.client.put(f'/api/admins/{adm_id}/', data={'full_name': 'Postman Admin Updated'}, content_type='application/json').status_code,
+            200,
+        )
+        self.assertEqual(self.client.delete(f'/api/admins/{adm_id}/').status_code, 200)
+        self.assertFalse(User.objects.filter(id=adm_id).exists())
+
     def test_public_register_and_forgot_password_flow(self):
         # Register new staff user
         reg_res = self.client.post(reverse('register_user'), {
