@@ -8,6 +8,7 @@ urlpatterns = [
     path('staff/', api_views.api_staff_list, name='api_staff_list'),
     path('students/', api_views.api_students, name='api_students'),
     path('students/<str:register_number>/overview/', api_views.api_student_overview, name='api_student_overview'),
+    path('students/<str:register_number>/', api_views.api_student_detail, name='api_student_detail'),
     path('attendance/', api_views.api_attendance_list, name='api_attendance_list'),
     path('attendance/mark/', api_views.api_mark_attendance, name='api_mark_attendance'),
     path('internal-marks/', api_views.api_internal_marks, name='api_internal_marks'),

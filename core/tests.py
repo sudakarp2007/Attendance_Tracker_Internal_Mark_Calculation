@@ -133,6 +133,25 @@ class CollegePortalTests(TestCase):
         self.assertEqual(self.client.get('/api/internal-marks/').status_code, 200)
         self.assertEqual(self.client.get('/api/mark-rules/').status_code, 200)
 
+        # POST, GET, PUT, DELETE on /api/students/
+        cls_id = ClassSection.objects.first().id
+        post_res = self.client.post(
+            '/api/students/',
+            data={'register_number': '2023CSE777', 'full_name': 'Postman Test', 'dob': '2005-01-15', 'class_id': cls_id, 'email': 'pm@college.edu'},
+            content_type='application/json',
+        )
+        self.assertEqual(post_res.status_code, 201)
+        self.assertEqual(self.client.get('/api/students/2023CSE777/').status_code, 200)
+        put_res = self.client.put(
+            '/api/students/2023CSE777/',
+            data={'full_name': 'Postman Updated', 'phone': '9999999999'},
+            content_type='application/json',
+        )
+        self.assertEqual(put_res.status_code, 200)
+        del_res = self.client.delete('/api/students/2023CSE777/')
+        self.assertEqual(del_res.status_code, 200)
+        self.assertFalse(Student.objects.filter(register_number='2023CSE777').exists())
+
     def test_public_register_and_forgot_password_flow(self):
         # Register new staff user
         reg_res = self.client.post(reverse('register_user'), {

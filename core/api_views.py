@@ -6,7 +6,7 @@ from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from .models import (
     Attendance,
@@ -17,6 +17,7 @@ from .models import (
     Staff,
     Student,
     Subject,
+    User,
 )
 from .services import get_student_overview
 
@@ -105,8 +106,62 @@ def api_staff_list(request):
     return JsonResponse({'staff': data})
 
 
-@require_GET
+@csrf_exempt
+@require_http_methods(['GET', 'POST'])
 def api_students(request):
+    if request.method == 'POST':
+        try:
+            payload = json.loads(request.body.decode('utf-8'))
+        except Exception:
+            return JsonResponse({'error': 'Invalid JSON payload'}, status=400)
+
+        reg_no = (payload.get('register_number') or '').strip()
+        full_name = (payload.get('full_name') or '').strip()
+        dob_str = payload.get('dob')
+        class_id = payload.get('class_id')
+        email = (payload.get('email') or '').strip()
+        roll_no = (payload.get('roll_number') or reg_no).strip()
+        phone = (payload.get('phone') or '').strip()
+
+        if not reg_no or not full_name or not dob_str or not class_id:
+            return JsonResponse({'error': 'register_number, full_name, dob, and class_id are required'}, status=400)
+        try:
+            dob_val = date.fromisoformat(dob_str)
+        except ValueError:
+            return JsonResponse({'error': 'Invalid dob format (expected YYYY-MM-DD)'}, status=400)
+        if Student.objects.filter(register_number__iexact=reg_no).exists() or User.objects.filter(username__iexact=reg_no).exists():
+            return JsonResponse({'error': f'Student {reg_no} already exists'}, status=409)
+
+        cls = get_object_or_404(ClassSection, id=class_id)
+        with transaction.atomic():
+            user = User.objects.create_user(
+                username=reg_no,
+                email=email,
+                full_name=full_name,
+                role=User.Role.STUDENT,
+                password=dob_val.strftime('%Y-%m-%d'),
+            )
+            st = Student.objects.create(
+                user=user,
+                register_number=reg_no,
+                roll_number=roll_no,
+                dob=dob_val,
+                class_section=cls,
+                phone=phone,
+                email=email,
+            )
+        return JsonResponse({
+            'message': 'Student created',
+            'student': {
+                'id': st.id,
+                'register_number': st.register_number,
+                'full_name': st.user.get_display_name(),
+                'email': st.email,
+                'dob': st.dob.isoformat(),
+                'class': st.class_section.display_name,
+            },
+        }, status=201)
+
     qs = Student.objects.select_related('user', 'class_section__department')
     class_id = request.GET.get('class_id')
     reg_no = request.GET.get('register_number')
@@ -128,6 +183,68 @@ def api_students(request):
         for st in qs[:250]
     ]
     return JsonResponse({'count': len(data), 'students': data})
+
+
+@csrf_exempt
+@require_http_methods(['GET', 'PUT', 'DELETE'])
+def api_student_detail(request, register_number):
+    st = get_object_or_404(
+        Student.objects.select_related('user', 'class_section__department'),
+        register_number__iexact=register_number,
+    )
+    if request.method == 'GET':
+        return JsonResponse({
+            'id': st.id,
+            'register_number': st.register_number,
+            'roll_number': st.roll_number,
+            'full_name': st.user.get_display_name(),
+            'email': st.email,
+            'phone': st.phone,
+            'dob': st.dob.isoformat(),
+            'class_id': st.class_section_id,
+            'class': st.class_section.display_name,
+        })
+
+    if request.method == 'PUT':
+        try:
+            payload = json.loads(request.body.decode('utf-8'))
+        except Exception:
+            return JsonResponse({'error': 'Invalid JSON payload'}, status=400)
+        with transaction.atomic():
+            if 'full_name' in payload:
+                st.user.full_name = payload['full_name'].strip()
+            if 'email' in payload:
+                st.email = payload['email'].strip()
+                st.user.email = st.email
+            if 'phone' in payload:
+                st.phone = payload['phone'].strip()
+            if 'roll_number' in payload:
+                st.roll_number = payload['roll_number'].strip()
+            if 'dob' in payload:
+                try:
+                    st.dob = date.fromisoformat(payload['dob'])
+                    st.user.set_password(st.dob.strftime('%Y-%m-%d'))
+                except ValueError:
+                    return JsonResponse({'error': 'Invalid dob format (YYYY-MM-DD)'}, status=400)
+            if 'class_id' in payload:
+                st.class_section = get_object_or_404(ClassSection, id=payload['class_id'])
+            st.user.save()
+            st.save()
+        return JsonResponse({
+            'message': 'Student updated',
+            'student': {
+                'register_number': st.register_number,
+                'full_name': st.user.get_display_name(),
+                'email': st.email,
+                'phone': st.phone,
+                'class': st.class_section.display_name,
+            },
+        })
+
+    # DELETE
+    reg = st.register_number
+    st.user.delete()  # cascades to Student
+    return JsonResponse({'message': f'Student {reg} deleted'})
 
 
 @require_GET
