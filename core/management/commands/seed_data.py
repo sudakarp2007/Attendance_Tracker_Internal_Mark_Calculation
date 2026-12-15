@@ -123,23 +123,30 @@ class Command(BaseCommand):
 
         # 6. Students
         sample_students = [
-            ('2023CSE001', '26CSE01', 'Karthik S.', date(2005, 5, 14)),
-            ('2023CSE002', '26CSE02', 'Priya Nair', date(2005, 8, 22)),
-            ('2023CSE003', '26CSE03', 'Rahul Sharma', date(2005, 2, 10)),
-            ('2023CSE004', '26CSE04', 'Sneha Krishnan', date(2005, 11, 3)),
+            ('2023CSE001', '26CSE01', 'Karthik S.', date(2005, 5, 14), 'karthik.2023cse001@college.edu', '9876543201'),
+            ('2023CSE002', '26CSE02', 'Priya Nair', date(2005, 8, 22), 'priya.2023cse002@college.edu', '9876543202'),
+            ('2023CSE003', '26CSE03', 'Rahul Sharma', date(2005, 2, 10), 'rahul.2023cse003@college.edu', '9876543203'),
+            ('2023CSE004', '26CSE04', 'Sneha Krishnan', date(2005, 11, 3), 'sneha.2023cse004@college.edu', '9876543204'),
         ]
         student_objs = []
-        for reg, roll, name, dob in sample_students:
+        for reg, roll, name, dob, email, phone in sample_students:
             u, u_new = User.objects.get_or_create(
                 username=reg,
-                defaults={'full_name': name, 'role': User.Role.STUDENT},
+                defaults={'full_name': name, 'email': email, 'role': User.Role.STUDENT},
             )
             if u_new:
                 u.set_password(dob.strftime('%Y-%m-%d'))
                 u.save()
             stu, _ = Student.objects.get_or_create(
                 register_number=reg,
-                defaults={'user': u, 'roll_number': roll, 'dob': dob, 'class_section': cse_3a},
+                defaults={
+                    'user': u,
+                    'roll_number': roll,
+                    'dob': dob,
+                    'class_section': cse_3a,
+                    'email': email,
+                    'phone': phone,
+                },
             )
             student_objs.append(stu)
 
