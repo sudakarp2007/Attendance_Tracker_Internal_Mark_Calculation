@@ -11,6 +11,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from .models import (
     Attendance,
     ClassSection,
+    CollegeAdmin,
     Department,
     InternalMark,
     InternalMarkRule,
@@ -28,6 +29,7 @@ def api_health(request):
         'status': 'ok',
         'database': 'college_attendance_demo',
         'counts': {
+            'admins': CollegeAdmin.objects.count(),
             'departments': Department.objects.count(),
             'classes': ClassSection.objects.count(),
             'staff': Staff.objects.count(),
@@ -235,15 +237,22 @@ def api_admins(request):
         if User.objects.filter(email__iexact=email).exists() or User.objects.filter(username__iexact=email).exists():
             return JsonResponse({'error': f'Admin with email {email} already exists'}, status=409)
 
-        admin_user = User.objects.create_user(
-            username=email,
-            email=email,
-            full_name=full_name,
-            role=User.Role.ADMIN,
-            password=password,
-            is_staff=True,
-            is_superuser=True,
-        )
+        with transaction.atomic():
+            admin_user = User.objects.create_user(
+                username=email,
+                email=email,
+                full_name=full_name,
+                role=User.Role.ADMIN,
+                password=password,
+                is_staff=True,
+                is_superuser=True,
+            )
+            CollegeAdmin.objects.create(
+                user=admin_user,
+                email=email,
+                full_name=full_name,
+                designation=(payload.get('designation') or 'College Administrator').strip(),
+            )
         return JsonResponse({
             'message': 'Admin created',
             'admin': {
@@ -297,6 +306,15 @@ def api_admin_detail(request, admin_id):
         if 'is_active' in payload:
             admin_user.is_active = bool(payload['is_active'])
         admin_user.save()
+        adm_profile, _ = CollegeAdmin.objects.get_or_create(
+            user=admin_user,
+            defaults={'email': admin_user.email, 'full_name': admin_user.get_display_name()},
+        )
+        adm_profile.email = admin_user.email
+        adm_profile.full_name = admin_user.get_display_name()
+        if 'designation' in payload:
+            adm_profile.designation = payload['designation'].strip()
+        adm_profile.save()
         return JsonResponse({
             'message': 'Admin updated',
             'admin': {

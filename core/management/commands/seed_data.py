@@ -4,6 +4,7 @@ from django.core.management.base import BaseCommand
 from core.models import (
     Attendance,
     ClassSection,
+    CollegeAdmin,
     Department,
     InternalMarkRule,
     Staff,
@@ -33,6 +34,10 @@ class Command(BaseCommand):
         if created:
             admin_user.set_password('admin123')
             admin_user.save()
+        CollegeAdmin.objects.get_or_create(
+            user=admin_user,
+            defaults={'email': admin_user.email, 'full_name': admin_user.full_name},
+        )
 
         # 2. Departments
         cse, _ = Department.objects.get_or_create(

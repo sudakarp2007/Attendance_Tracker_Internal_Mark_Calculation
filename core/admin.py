@@ -3,6 +3,7 @@ from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from .models import (
     Attendance,
     ClassSection,
+    CollegeAdmin,
     Department,
     InternalMark,
     InternalMarkRule,
@@ -25,6 +26,7 @@ class UserAdmin(BaseUserAdmin):
 
 
 admin.site.register(Department)
+admin.site.register(CollegeAdmin)
 admin.site.register(Staff)
 admin.site.register(ClassSection)
 admin.site.register(Subject)

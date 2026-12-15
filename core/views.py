@@ -33,6 +33,7 @@ from .forms import (
 from .models import (
     Attendance,
     ClassSection,
+    CollegeAdmin,
     Department,
     InternalMark,
     InternalMarkRule,
@@ -1081,15 +1082,21 @@ def admin_user_create(request):
             elif User.objects.filter(email__iexact=email).exists() or User.objects.filter(username__iexact=email).exists():
                 messages.error(request, f'An account with email {email} already exists.')
             else:
-                User.objects.create_user(
-                    username=email,
-                    email=email,
-                    full_name=full_name,
-                    role=User.Role.ADMIN,
-                    password=password,
-                    is_staff=True,
-                    is_superuser=True,
-                )
+                with transaction.atomic():
+                    admin_u = User.objects.create_user(
+                        username=email,
+                        email=email,
+                        full_name=full_name,
+                        role=User.Role.ADMIN,
+                        password=password,
+                        is_staff=True,
+                        is_superuser=True,
+                    )
+                    CollegeAdmin.objects.create(
+                        user=admin_u,
+                        email=email,
+                        full_name=full_name,
+                    )
                 messages.success(request, f'College Admin user {full_name} ({email}) created.')
                 return redirect('admin_dashboard')
 

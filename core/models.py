@@ -70,6 +70,29 @@ class Staff(models.Model):
         return f"{self.user.get_display_name()} ({self.unique_id})"
 
 
+class CollegeAdmin(models.Model):
+    """College Admin profile linked to a User with role=ADMIN."""
+
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name='admin_profile',
+    )
+    email = models.EmailField(unique=True)
+    full_name = models.CharField(max_length=150)
+    designation = models.CharField(max_length=100, default='College Administrator')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'core_admin'
+        ordering = ['id']
+        verbose_name = 'College Admin'
+        verbose_name_plural = 'College Admins'
+
+    def __str__(self):
+        return f"{self.full_name} ({self.email})"
+
+
 class ClassSection(models.Model):
     """A specific class and section under a department (e.g., III Year CSE - Sec A)."""
 
