@@ -41,5 +41,4 @@ urlpatterns = [
     path('college-admin/staff/<int:staff_id>/delete/', views.staff_delete, name='staff_delete'),
     path('college-admin/users/create/', views.admin_user_create, name='admin_user_create'),
     path('college-admin/mark-rules/', views.mark_rules, name='mark_rules'),
-    path('react-app/', views.react_portal, name='react_portal'),
 ]
