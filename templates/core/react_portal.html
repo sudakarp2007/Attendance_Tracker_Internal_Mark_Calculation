@@ -1,0 +1,32 @@
+{% extends 'base_dashboard.html' %}
+{% load static %}
+
+{% block title %}React Live Portal - AttendanceTracker{% endblock %}
+
+{% block sidebar_nav %}
+  {% if request.user.role == 'ADMIN' %}
+    {% include 'core/admin/_sidebar.html' %}
+  {% else %}
+    {% include 'core/staff/_sidebar.html' %}
+  {% endif %}
+{% endblock %}
+
+{% block breadcrumb %}Interactive React Workspace{% endblock %}
+{% block page_heading %}Live React 18 Portal{% endblock %}
+
+{% block topbar_actions %}
+  <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-3">
+    <i class="bi bi-lightning-charge-fill me-1"></i> Powered by React 18
+  </span>
+{% endblock %}
+
+{% block content %}
+  <div id="reactPortalRoot"></div>
+{% endblock %}
+
+{% block extra_js %}
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script type="text/babel" src="{% static 'js/react_portal.jsx' %}"></script>
+{% endblock %}

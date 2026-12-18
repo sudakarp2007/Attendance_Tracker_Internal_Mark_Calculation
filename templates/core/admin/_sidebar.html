@@ -13,3 +13,6 @@
 <a href="{% url 'mark_rules' %}" class="nav-item-link {% if request.resolver_match.url_name == 'mark_rules' %}active{% endif %}">
   <i class="bi bi-sliders"></i> Internal Mark Rules
 </a>
+<a href="{% url 'react_portal' %}" class="nav-item-link {% if request.resolver_match.url_name == 'react_portal' %}active{% endif %}">
+  <i class="bi bi-lightning-charge-fill"></i> React Live Portal
+</a>

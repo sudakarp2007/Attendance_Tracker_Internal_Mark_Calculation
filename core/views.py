@@ -1101,3 +1101,8 @@ def admin_user_create(request):
                 return redirect('admin_dashboard')
 
     return render(request, 'core/admin/user_create.html', {'form': form})
+
+
+@role_required(User.Role.ADMIN, User.Role.STAFF)
+def react_portal(request):
+    return render(request, 'core/react_portal.html')

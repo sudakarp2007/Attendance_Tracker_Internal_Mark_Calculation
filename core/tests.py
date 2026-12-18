@@ -111,6 +111,7 @@ class CollegePortalTests(TestCase):
         self.assertEqual(self.client.get(reverse('department_detail', args=[dept_id])).status_code, 200)
         self.assertEqual(self.client.get(reverse('staff_list')).status_code, 200)
         self.assertEqual(self.client.get(reverse('mark_rules')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('react_portal')).status_code, 200)
         self.assertEqual(self.client.get(reverse('admin_user_create')).status_code, 200)
         create_res = self.client.post(reverse('admin_user_create'), {
             'role': 'STUDENT',

@@ -18,3 +18,8 @@
 <a href="{% url 'handling_subjects_home' %}" class="nav-item-link {% if request.resolver_match.url_name in 'handling_subjects_home,mark_attendance,attendance_records' %}active{% endif %}">
   <i class="bi bi-journal-check"></i> Handling Subjects
 </a>
+{% if request.user.staff_profile.is_class_incharge_authorized %}
+  <a href="{% url 'react_portal' %}" class="nav-item-link {% if request.resolver_match.url_name == 'react_portal' %}active{% endif %}">
+    <i class="bi bi-lightning-charge-fill"></i> React Live Portal
+  </a>
+{% endif %}
