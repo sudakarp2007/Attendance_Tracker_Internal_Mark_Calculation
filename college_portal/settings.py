@@ -27,14 +27,7 @@ SECRET_KEY = 'django-insecure-6mbp!e)%%&xw9ztefa+nwg(2#s9b7e^!zrbx^)d6)s#y!-x-t6
 DEBUG = True
 
 ALLOWED_HOSTS = ['*']
-CSRF_TRUSTED_ORIGINS = [
-    'http://127.0.0.1:8000',
-    'http://localhost:8000',
-    'http://10.46.47.29:8000',
-    'http://127.0.0.1:5176',
-    'http://localhost:5176',
-    'http://10.46.47.29:5176',
-]
+CSRF_TRUSTED_ORIGINS = ['http://127.0.0.1:8000', 'http://localhost:8000']
 CSRF_FAILURE_VIEW = 'core.views.csrf_failure'
 
 
