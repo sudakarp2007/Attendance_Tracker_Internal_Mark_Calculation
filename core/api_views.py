@@ -1,10 +1,13 @@
 import json
-from datetime import date
+import uuid
+from datetime import date, timedelta
+from decimal import Decimal
 
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -15,12 +18,18 @@ from .models import (
     Department,
     InternalMark,
     InternalMarkRule,
+    PasswordResetToken,
     Staff,
     Student,
     Subject,
+    SubjectAllocation,
     User,
 )
-from .services import get_student_overview
+from .services import (
+    get_student_overview,
+    get_student_subject_stats,
+    recalculate_class_internal_marks,
+)
 
 
 @require_GET
@@ -39,8 +48,24 @@ def api_health(request):
     })
 
 
-@require_GET
+@csrf_exempt
+@require_http_methods(['GET', 'POST'])
 def api_departments(request):
+    if request.method == 'POST':
+        try:
+            payload = json.loads(request.body.decode('utf-8'))
+        except Exception:
+            return JsonResponse({'error': 'Invalid JSON'}, status=400)
+        code = (payload.get('code') or '').strip().upper()
+        name = (payload.get('name') or '').strip()
+        desc = (payload.get('description') or '').strip()
+        if not code or not name:
+            return JsonResponse({'error': 'code and name are required'}, status=400)
+        if Department.objects.filter(code__iexact=code).exists():
+            return JsonResponse({'error': f'Department {code} already exists'}, status=409)
+        d = Department.objects.create(code=code, name=name, description=desc)
+        return JsonResponse({'message': 'Department created', 'department': {'id': d.id, 'code': d.code, 'name': d.name}}, status=201)
+
     depts = Department.objects.annotate(
         class_count=Count('classes', distinct=True),
         staff_count=Count('staff_members', distinct=True),
@@ -669,8 +694,26 @@ def api_internal_marks(request):
     return JsonResponse({'count': len(data), 'internal_marks': data})
 
 
-@require_GET
+@csrf_exempt
+@require_http_methods(['GET', 'POST'])
 def api_mark_rules(request):
+    if request.method == 'POST':
+        try:
+            payload = json.loads(request.body.decode('utf-8'))
+        except Exception:
+            return JsonResponse({'error': 'Invalid JSON'}, status=400)
+        name = (payload.get('name') or '').strip()
+        if not name:
+            return JsonResponse({'error': 'name is required'}, status=400)
+        r = InternalMarkRule.objects.create(
+            name=name,
+            min_percentage=Decimal(str(payload.get('min_percentage', 0))),
+            max_percentage=Decimal(str(payload.get('max_percentage', 100))),
+            marks_awarded=Decimal(str(payload.get('marks_awarded', 0))),
+            is_active=True,
+        )
+        return JsonResponse({'message': 'Rule created', 'id': r.id}, status=201)
+
     rules = InternalMarkRule.objects.filter(is_active=True)
     data = [
         {
@@ -683,3 +726,506 @@ def api_mark_rules(request):
         for r in rules
     ]
     return JsonResponse({'rules': data})
+
+
+@csrf_exempt
+@require_http_methods(['DELETE'])
+def api_mark_rule_delete(request, rule_id):
+    rule = get_object_or_404(InternalMarkRule, id=rule_id)
+    rule.delete()
+    return JsonResponse({'message': 'Rule deleted'})
+
+
+# ---------------------------------------------------------------------------
+# React SPA Auth & Workspace APIs
+# ---------------------------------------------------------------------------
+
+@csrf_exempt
+@require_POST
+def api_auth_login(request):
+    try:
+        payload = json.loads(request.body.decode('utf-8'))
+    except Exception:
+        return JsonResponse({'error': 'Invalid JSON payload'}, status=400)
+
+    role = (payload.get('role') or '').upper()
+    identifier = (payload.get('identifier') or '').strip()
+    secret = payload.get('secret') or ''
+
+    if role == 'STUDENT':
+        try:
+            dob_val = date.fromisoformat(secret)
+        except ValueError:
+            return JsonResponse({'error': 'Invalid Date of Birth format (YYYY-MM-DD)'}, status=400)
+        stu = Student.objects.select_related('user', 'class_section__department').filter(
+            register_number__iexact=identifier,
+            dob=dob_val,
+            user__is_active=True,
+        ).first()
+        if not stu:
+            return JsonResponse({'error': 'Invalid Register Number or Date of Birth.'}, status=401)
+        return JsonResponse({
+            'role': 'STUDENT',
+            'user': {
+                'full_name': stu.user.get_display_name(),
+                'register_number': stu.register_number,
+                'class_name': stu.class_section.display_name,
+                'department': stu.class_section.department.code,
+            },
+        })
+
+    if role == 'STAFF':
+        stf = Staff.objects.select_related('user', 'department').filter(
+            unique_id__iexact=identifier,
+            user__role=User.Role.STAFF,
+            user__is_active=True,
+        ).first()
+        if not stf or not stf.user.check_password(secret):
+            return JsonResponse({'error': 'Invalid Staff Unique ID or Password.'}, status=401)
+        incharge_cls = getattr(stf, 'incharge_class', None)
+        return JsonResponse({
+            'role': 'STAFF',
+            'user': {
+                'unique_id': stf.unique_id,
+                'full_name': stf.user.get_display_name(),
+                'department': stf.department.code,
+                'department_id': stf.department_id,
+                'designation': stf.designation,
+                'is_class_incharge_authorized': stf.is_class_incharge_authorized,
+                'incharge_class_id': incharge_cls.id if incharge_cls else None,
+                'incharge_class_name': incharge_cls.display_name if incharge_cls else None,
+            },
+        })
+
+    if role == 'ADMIN':
+        admin_u = User.objects.filter(
+            email__iexact=identifier,
+            role=User.Role.ADMIN,
+            is_active=True,
+        ).first()
+        if not admin_u or not admin_u.check_password(secret):
+            return JsonResponse({'error': 'Invalid Gmail ID or Password for College Admin.'}, status=401)
+        return JsonResponse({
+            'role': 'ADMIN',
+            'user': {
+                'id': admin_u.id,
+                'full_name': admin_u.get_display_name(),
+                'email': admin_u.email,
+            },
+        })
+
+    return JsonResponse({'error': 'Unsupported role'}, status=400)
+
+
+@csrf_exempt
+@require_POST
+def api_auth_register(request):
+    try:
+        payload = json.loads(request.body.decode('utf-8'))
+    except Exception:
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+
+    role = (payload.get('role') or 'STUDENT').upper()
+    full_name = (payload.get('full_name') or '').strip()
+    email = (payload.get('email') or '').strip()
+    password = payload.get('password') or ''
+
+    if role == 'STUDENT':
+        reg_no = (payload.get('register_number') or '').strip()
+        dob_str = payload.get('dob') or ''
+        class_id = payload.get('class_id')
+        if not full_name or not reg_no or not dob_str or not class_id:
+            return JsonResponse({'error': 'Full name, register number, DOB, and class are required.'}, status=400)
+        try:
+            dob_val = date.fromisoformat(dob_str)
+        except ValueError:
+            return JsonResponse({'error': 'Invalid DOB format (YYYY-MM-DD).'}, status=400)
+        if Student.objects.filter(register_number__iexact=reg_no).exists() or User.objects.filter(username__iexact=reg_no).exists():
+            return JsonResponse({'error': f'Student {reg_no} already exists.'}, status=409)
+        cls = get_object_or_404(ClassSection, id=class_id)
+        with transaction.atomic():
+            u = User.objects.create_user(
+                username=reg_no, email=email, full_name=full_name,
+                role=User.Role.STUDENT, password=dob_val.strftime('%Y-%m-%d'),
+            )
+            Student.objects.create(
+                user=u, register_number=reg_no, roll_number=reg_no,
+                dob=dob_val, class_section=cls, email=email,
+            )
+        return JsonResponse({'message': f'Student account created! Sign in with {reg_no}.'}, status=201)
+
+    if role == 'STAFF':
+        uid = (payload.get('unique_id') or '').strip()
+        dept_id = payload.get('department_id')
+        if not full_name or not uid or not dept_id or not password:
+            return JsonResponse({'error': 'Full name, Unique ID, Department, and Password are required.'}, status=400)
+        if Staff.objects.filter(unique_id__iexact=uid).exists() or User.objects.filter(username__iexact=uid).exists():
+            return JsonResponse({'error': f'Staff {uid} already exists.'}, status=409)
+        dept = get_object_or_404(Department, id=dept_id)
+        with transaction.atomic():
+            u = User.objects.create_user(
+                username=uid, email=email, full_name=full_name,
+                role=User.Role.STAFF, password=password,
+            )
+            Staff.objects.create(user=u, unique_id=uid, department=dept, designation='Assistant Professor')
+        return JsonResponse({'message': f'Staff account created! Sign in with {uid}.'}, status=201)
+
+    return JsonResponse({'error': 'Invalid role'}, status=400)
+
+
+@csrf_exempt
+@require_POST
+def api_auth_forgot_password(request):
+    try:
+        payload = json.loads(request.body.decode('utf-8'))
+    except Exception:
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+
+    role = (payload.get('role') or 'STAFF').upper()
+    identifier = (payload.get('identifier') or '').strip()
+    email = (payload.get('email') or '').strip()
+
+    target_user = None
+    if role == 'STAFF':
+        stf = Staff.objects.select_related('user').filter(unique_id__iexact=identifier).first()
+        target_user = stf.user if stf else None
+    elif role == 'ADMIN':
+        target_user = User.objects.filter(email__iexact=identifier, role=User.Role.ADMIN).first()
+    elif role == 'STUDENT':
+        stu = Student.objects.select_related('user').filter(register_number__iexact=identifier).first()
+        target_user = stu.user if stu else None
+
+    if target_user and email and target_user.email and target_user.email.lower() != email.lower():
+        target_user = None
+    if not target_user:
+        return JsonResponse({'error': 'No matching account found.'}, status=404)
+
+    token_str = uuid.uuid4().hex[:16]
+    PasswordResetToken.objects.create(
+        user=target_user,
+        token=token_str,
+        expires_at=timezone.now() + timedelta(minutes=30),
+    )
+    return JsonResponse({'token': token_str, 'role': target_user.role, 'full_name': target_user.get_display_name()})
+
+
+@csrf_exempt
+@require_POST
+def api_auth_reset_password(request, token):
+    reset_obj = get_object_or_404(PasswordResetToken.objects.select_related('user'), token=token)
+    if reset_obj.is_used or reset_obj.expires_at < timezone.now():
+        return JsonResponse({'error': 'Reset token expired or already used.'}, status=400)
+
+    try:
+        payload = json.loads(request.body.decode('utf-8'))
+    except Exception:
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+
+    user = reset_obj.user
+    if user.role == User.Role.STUDENT:
+        dob_str = payload.get('new_dob') or ''
+        try:
+            new_dob = date.fromisoformat(dob_str)
+        except ValueError:
+            return JsonResponse({'error': 'Valid Date of Birth (YYYY-MM-DD) is required.'}, status=400)
+        with transaction.atomic():
+            stu = user.student_profile
+            stu.dob = new_dob
+            stu.save(update_fields=['dob'])
+            user.set_password(new_dob.strftime('%Y-%m-%d'))
+            user.save(update_fields=['password'])
+            reset_obj.is_used = True
+            reset_obj.save(update_fields=['is_used'])
+        return JsonResponse({'message': 'Student DOB updated! You can now sign in.'})
+
+    pw = payload.get('new_password') or ''
+    if not pw:
+        return JsonResponse({'error': 'New password is required.'}, status=400)
+    with transaction.atomic():
+        user.set_password(pw)
+        user.save(update_fields=['password'])
+        reset_obj.is_used = True
+        reset_obj.save(update_fields=['is_used'])
+    return JsonResponse({'message': 'Password updated in database! Please sign in.'})
+
+
+@require_GET
+def api_admin_overview(request):
+    departments = Department.objects.annotate(
+        class_count=Count('classes', distinct=True),
+        staff_count=Count('staff_members', distinct=True),
+        student_count=Count('classes__students', distinct=True),
+    )
+    att_agg = Attendance.objects.aggregate(
+        present=Count('id', filter=Q(status=Attendance.Status.PRESENT)),
+        absent=Count('id', filter=Q(status=Attendance.Status.ABSENT)),
+    )
+    classes = ClassSection.objects.select_related('department').all()
+    return JsonResponse({
+        'kpis': {
+            'total_departments': departments.count(),
+            'total_staff': Staff.objects.count(),
+            'total_students': Student.objects.count(),
+            'total_classes': classes.count(),
+            'total_incharges': ClassSection.objects.filter(class_incharge__isnull=False).count(),
+            'present_total': att_agg['present'] or 0,
+            'absent_total': att_agg['absent'] or 0,
+        },
+        'departments': [
+            {
+                'id': d.id, 'code': d.code, 'name': d.name,
+                'class_count': d.class_count, 'staff_count': d.staff_count, 'student_count': d.student_count,
+            }
+            for d in departments
+        ],
+        'classes': [
+            {'id': c.id, 'display_name': c.display_name, 'department_id': c.department_id}
+            for c in classes
+        ],
+    })
+
+
+@csrf_exempt
+@require_POST
+def api_department_classes(request, dept_id):
+    dept = get_object_or_404(Department, id=dept_id)
+    payload = json.loads(request.body.decode('utf-8'))
+    incharge = Staff.objects.filter(id=payload.get('class_incharge_id')).first() if payload.get('class_incharge_id') else None
+    cls = ClassSection.objects.create(
+        department=dept,
+        year=int(payload.get('year', 1)),
+        section=(payload.get('section') or 'A').strip().upper(),
+        academic_year=payload.get('academic_year') or '2025-2026',
+        class_incharge=incharge,
+    )
+    return JsonResponse({'message': f'Class {cls.display_name} added', 'id': cls.id}, status=201)
+
+
+@csrf_exempt
+@require_POST
+def api_department_subjects(request, dept_id):
+    dept = get_object_or_404(Department, id=dept_id)
+    payload = json.loads(request.body.decode('utf-8'))
+    subj = Subject.objects.create(
+        department=dept,
+        code=(payload.get('code') or '').strip().upper(),
+        name=(payload.get('name') or '').strip(),
+        year=int(payload.get('year', 1)),
+        max_internal_marks=int(payload.get('max_internal_marks', 25)),
+    )
+    return JsonResponse({'message': f'Subject {subj.code} added', 'id': subj.id}, status=201)
+
+
+@csrf_exempt
+@require_POST
+def api_department_allocations(request, dept_id):
+    payload = json.loads(request.body.decode('utf-8'))
+    staff = get_object_or_404(Staff, id=payload.get('staff_id'))
+    subject = get_object_or_404(Subject, id=payload.get('subject_id'), department_id=dept_id)
+    cls = get_object_or_404(ClassSection, id=payload.get('class_section_id'), department_id=dept_id)
+    alloc, _ = SubjectAllocation.objects.update_or_create(
+        subject=subject, class_section=cls, defaults={'staff': staff}
+    )
+    return JsonResponse({'message': 'Subject allocation saved', 'id': alloc.id}, status=201)
+
+
+@require_GET
+def api_staff_workspace(request, unique_id):
+    staff = get_object_or_404(Staff.objects.select_related('user', 'department'), unique_id__iexact=unique_id)
+    incharge_class = getattr(staff, 'incharge_class', None)
+    available_classes = ClassSection.objects.filter(
+        Q(class_incharge__isnull=True) | Q(class_incharge=staff)
+    ).select_related('department')
+    allocations = staff.subject_allocations.select_related('subject', 'class_section__department').annotate(
+        student_count=Count('class_section__students')
+    )
+
+    students_data = []
+    class_stats = {'total_students': 0, 'avg_attendance': 0.0, 'present': 0, 'absent': 0, 'subjects': []}
+    if incharge_class:
+        students_data = [
+            {
+                'id': st.id, 'register_number': st.register_number, 'roll_number': st.roll_number,
+                'full_name': st.user.get_display_name(), 'dob': st.dob.isoformat(),
+                'phone': st.phone, 'email': st.email,
+            }
+            for st in incharge_class.students.select_related('user').order_by('register_number')
+        ]
+        att_agg = Attendance.objects.filter(class_section=incharge_class).aggregate(
+            total=Count('id'),
+            present=Count('id', filter=Q(status=Attendance.Status.PRESENT)),
+            absent=Count('id', filter=Q(status=Attendance.Status.ABSENT)),
+        )
+        tot = att_agg['total'] or 0
+        pres = att_agg['present'] or 0
+        abs_cnt = att_agg['absent'] or 0
+        class_stats = {
+            'total_students': len(students_data),
+            'avg_attendance': round(pres * 100.0 / tot, 1) if tot else 0.0,
+            'present': pres,
+            'absent': abs_cnt,
+            'subjects': [
+                {'id': a.subject.id, 'code': a.subject.code, 'name': a.subject.name, 'max_marks': a.subject.max_internal_marks}
+                for a in SubjectAllocation.objects.filter(class_section=incharge_class).select_related('subject')
+            ],
+        }
+        if not class_stats['subjects']:
+            class_stats['subjects'] = [
+                {'id': s.id, 'code': s.code, 'name': s.name, 'max_marks': s.max_internal_marks}
+                for s in incharge_class.department.subjects.filter(year=incharge_class.year)
+            ]
+
+    return JsonResponse({
+        'staff': {
+            'unique_id': staff.unique_id,
+            'full_name': staff.user.get_display_name(),
+            'department': staff.department.code,
+            'is_class_incharge_authorized': staff.is_class_incharge_authorized,
+        },
+        'incharge_class': {
+            'id': incharge_class.id, 'display_name': incharge_class.display_name
+        } if incharge_class else None,
+        'available_classes': [{'id': c.id, 'display_name': c.display_name} for c in available_classes],
+        'students': students_data,
+        'class_stats': class_stats,
+        'allocations': [
+            {
+                'id': a.id, 'subject_id': a.subject.id, 'subject_code': a.subject.code,
+                'subject_name': a.subject.name, 'class_id': a.class_section.id,
+                'class_name': a.class_section.display_name, 'student_count': a.student_count,
+            }
+            for a in allocations
+        ],
+    })
+
+
+@csrf_exempt
+@require_POST
+def api_staff_incharge_class(request, unique_id):
+    staff = get_object_or_404(Staff, unique_id__iexact=unique_id)
+    if not staff.is_class_incharge_authorized:
+        return JsonResponse({'error': 'Not authorized as Class Incharge'}, status=403)
+    payload = json.loads(request.body.decode('utf-8'))
+    target = get_object_or_404(ClassSection, id=payload.get('class_section_id'))
+    if target.class_incharge and target.class_incharge != staff:
+        return JsonResponse({'error': 'Class already assigned to another Class Incharge'}, status=409)
+    with transaction.atomic():
+        old = getattr(staff, 'incharge_class', None)
+        if old and old != target:
+            old.class_incharge = None
+            old.save()
+        target.class_incharge = staff
+        target.save()
+    return JsonResponse({'message': f'Assigned to {target.display_name}', 'class_name': target.display_name})
+
+
+@csrf_exempt
+@require_http_methods(['GET', 'POST'])
+def api_staff_internal_marks(request, unique_id):
+    staff = get_object_or_404(Staff, unique_id__iexact=unique_id)
+    incharge_class = getattr(staff, 'incharge_class', None)
+    if not staff.is_class_incharge_authorized or not incharge_class:
+        return JsonResponse({'error': 'Class Incharge assignment required'}, status=403)
+
+    if request.method == 'POST':
+        payload = json.loads(request.body.decode('utf-8'))
+        action = payload.get('action')
+        if action == 'recalculate_all':
+            cnt = recalculate_class_internal_marks(incharge_class, updated_by=staff)
+            return JsonResponse({'message': f'Recalculated {cnt} internal mark records.'})
+        if action == 'save_subject':
+            subj = get_object_or_404(Subject, id=payload.get('subject_id'))
+            for item in payload.get('marks', []):
+                stu = get_object_or_404(Student, id=item.get('student_id'), class_section=incharge_class)
+                stats = get_student_subject_stats(stu, subj)
+                assess = Decimal(str(item.get('assessment_marks', 0) or 0))
+                att_m = Decimal(str(stats['attendance_marks']))
+                pct = Decimal(str(stats['attendance_percentage']))
+                obj, _ = InternalMark.objects.get_or_create(student=stu, subject=subj)
+                obj.attendance_percentage = pct
+                obj.attendance_marks = att_m
+                obj.assessment_marks = assess
+                obj.total_marks = min(att_m + assess, Decimal(subj.max_internal_marks))
+                obj.updated_by = staff
+                obj.save()
+            return JsonResponse({'message': f'Saved marks for {subj.name}.'})
+        return JsonResponse({'error': 'Unknown action'}, status=400)
+
+    subj_id = request.GET.get('subject_id')
+    if not subj_id:
+        return JsonResponse({'rows': []})
+    subj = get_object_or_404(Subject, id=subj_id)
+    rows = []
+    for stu in incharge_class.students.select_related('user').order_by('register_number'):
+        st = get_student_subject_stats(stu, subj)
+        rows.append({
+            'student_id': stu.id,
+            'register_number': stu.register_number,
+            'full_name': stu.user.get_display_name(),
+            'present_days': st['present_days'],
+            'total_classes': st['total_classes'],
+            'attendance_percentage': st['attendance_percentage'],
+            'attendance_marks': st['attendance_marks'],
+            'assessment_marks': st['assessment_marks'],
+            'total_marks': st['total_marks'],
+            'max_marks': st['max_marks'],
+        })
+    return JsonResponse({'rows': rows})
+
+
+@require_GET
+def api_staff_reports(request, unique_id):
+    staff = get_object_or_404(Staff, unique_id__iexact=unique_id)
+    incharge_class = getattr(staff, 'incharge_class', None)
+    if not staff.is_class_incharge_authorized or not incharge_class:
+        return JsonResponse({'error': 'Class Incharge assignment required'}, status=403)
+    report_rows = []
+    for stu in incharge_class.students.select_related('user').order_by('register_number'):
+        ov = get_student_overview(stu)
+        avg_m = round(sum(s['total_marks'] for s in ov['subject_stats']) / len(ov['subject_stats']), 1) if ov['subject_stats'] else 0.0
+        report_rows.append({
+            'register_number': stu.register_number,
+            'roll_number': stu.roll_number,
+            'full_name': stu.user.get_display_name(),
+            'total_days': ov['total_working_days'],
+            'present_days': ov['total_present_days'],
+            'absent_days': ov['total_absent_days'],
+            'percentage': ov['overall_percentage'],
+            'avg_internal': avg_m,
+        })
+    return JsonResponse({'class_name': incharge_class.display_name, 'reports': report_rows})
+
+
+@require_GET
+def api_allocation_attendance(request, alloc_id):
+    alloc = get_object_or_404(SubjectAllocation.objects.select_related('subject', 'class_section', 'staff'), id=alloc_id)
+    sel_date_str = request.GET.get('date') or date.today().isoformat()
+    try:
+        sel_date = date.fromisoformat(sel_date_str)
+    except ValueError:
+        sel_date = date.today()
+    existing = Attendance.objects.filter(
+        class_section=alloc.class_section, subject=alloc.subject, date=sel_date
+    ).select_related('student__user')
+    students = alloc.class_section.students.select_related('user').order_by('register_number')
+    return JsonResponse({
+        'allocation': {
+            'id': alloc.id,
+            'subject_id': alloc.subject.id,
+            'subject_code': alloc.subject.code,
+            'subject_name': alloc.subject.name,
+            'class_id': alloc.class_section.id,
+            'class_name': alloc.class_section.display_name,
+            'staff_unique_id': alloc.staff.unique_id,
+        },
+        'date': sel_date.isoformat(),
+        'already_marked': existing.exists(),
+        'existing_records': [
+            {'id': r.id, 'register_number': r.student.register_number, 'full_name': r.student.user.get_display_name(), 'status': r.status}
+            for r in existing
+        ],
+        'students': [
+            {'id': s.id, 'register_number': s.register_number, 'roll_number': s.roll_number, 'full_name': s.user.get_display_name()}
+            for s in students
+        ],
+    })
